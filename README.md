@@ -9,4 +9,6 @@ Static demo of xtrace on **XiangShan RTL results only** (Verilator emu, DefaultC
 - Per-instruction miss counts are not in ChiselDB; the miss / mispredict lines come from XSPerf counters per window.
 - Warmup 1M instructions (`-W`); the measured interval is the rest of the run.
 
+Live: https://janghoan.github.io/trace-explorer-rtl/
+
 Third-party: uPlot 1.6.30 (MIT), loaded from jsDelivr.
