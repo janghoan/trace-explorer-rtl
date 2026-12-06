@@ -248,11 +248,34 @@ body[data-view="func"] .func-grid { grid-template-columns: minmax(0, 1fr) minmax
 .dep-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
 .dep-sw.src { background: var(--run-3); }
 .dep-sw.dst { background: var(--fn-4); }
-#func-table tr.dep-chain td { background: color-mix(in srgb, var(--run-3) 8%, transparent); }
+#func-table tr.dep-chain td { background: color-mix(in srgb, var(--run-3) 12%, transparent); }
 #func-table tr.dep-src td { background: color-mix(in srgb, var(--run-3) 22%, transparent); }
 #func-table tr.dep-dst td { background: color-mix(in srgb, var(--fn-4) 20%, transparent); }
-#src-table tr.dep-src td.code { box-shadow: inset 3px 0 0 var(--run-3); }
-#src-table tr.dep-dst td.code { box-shadow: inset 3px 0 0 var(--fn-4); }
+/* source pane: dependences colour the line-number cell only, so the code keeps its own state */
+#src-table tr.dep-src td.ln { background: color-mix(in srgb, var(--run-3) 35%, transparent); color: var(--text-primary); }
+#src-table tr.dep-dst td.ln { background: color-mix(in srgb, var(--fn-4) 35%, transparent); color: var(--text-primary); }
+/* two selection marks, drawn on the cells so they show over any fill (dependence tints, heat):
+   tr.hl  = blue frame: the source line you clicked and its instructions (or the line of the clicked instruction)
+   tr.sel = thick blue bar on the left + bold: the instruction whose dependences are shown */
+#func-table tr.hl td, #src-table tr.hl td { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+#func-table tr.hl td:first-child, #src-table tr.hl td:first-child {
+  box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+#func-table tr.hl td:last-child, #src-table tr.hl td:last-child {
+  box-shadow: inset -2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+#func-table tr.sel { outline: none; }
+#func-table tr.sel td { font-weight: 700; }
+#func-table tr.sel td:first-child { box-shadow: inset 6px 0 0 var(--accent); padding-left: 12px; }
+#func-table tr.sel.hl td:first-child { box-shadow: inset 6px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+#src-table tr.hl td.code { font-weight: 600; }
+/* colour guide for the function panel */
+.color-guide { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0; font-size: 12px; color: var(--text-secondary); }
+.color-guide .sw { display: inline-block; width: 14px; height: 11px; margin-right: 5px; vertical-align: -1px; border-radius: 2px; }
+.color-guide .sw.frame { border: 2px solid var(--accent); width: 12px; height: 9px; }
+.color-guide .sw.subj { background: var(--accent); width: 5px; }
+.color-guide .sw.src { background: color-mix(in srgb, var(--run-3) 35%, transparent); }
+.color-guide .sw.dst { background: color-mix(in srgb, var(--fn-4) 35%, transparent); }
+.color-guide .sw.chain { background: color-mix(in srgb, var(--run-3) 12%, transparent); border: 1px dashed var(--run-3); }
+.color-guide .sw.bar { background: var(--bar); }
 .dep-tag { margin-left: 6px; font-size: 10.5px; color: var(--text-secondary); }
 
 /* RTL slice with periodic XSPerf dumps only: IPC timeline, no per-PC views */
@@ -286,7 +309,7 @@ html, body { background: var(--surface-0); }
     </table>
   </aside>
   <main id="main">
-    <div class="snapshot-note">RTL emu 데모: XiangShan RTL(Verilator emu, DefaultConfig) 결과만으로 만든 화면입니다. 작은 공개 벤치(demo.c)를 L2 prefetch 켬(bop)·끔(pfoff)으로 돌렸고, 명령어별 단계 cycle은 ChiselDB(perfCCT), 구간별 miss·통계는 XSPerf 카운터에서 왔습니다. gem5 결과는 섞지 않았습니다.</div>
+    <div class="snapshot-note">RTL emu 데모: XiangShan RTL(Verilator emu, TLMinimalReorderConfig 빌드) 결과만으로 만든 화면입니다. 작은 공개 벤치(demo.c)를 L2 prefetch 켬(bop)·끔(pfoff)으로 돌렸고, 명령어별 단계 cycle은 ChiselDB(perfCCT), 구간별 miss·통계는 XSPerf 카운터에서 왔습니다. gem5 결과는 섞지 않았습니다.</div>
     <div id="empty" class="muted">왼쪽에서 slice를 고르세요.</div>
     <section id="view" hidden>
       <header class="view-head">
@@ -1477,6 +1500,16 @@ function deltaCell(a, b) {
   return `<td class="num ${dcls(d)}" title="${a ? fmtPct(d / a) : ''}">${fmtD(d)}</td>`;
 }
 
+// one meaning per colour in the function panel (source + instruction table)
+const COLOR_GUIDE = '<div class="color-guide">' +
+  '<span><i class="sw subj"></i><b>굵은 글씨</b>: 관계를 보고 있는 명령어</span>' +
+  '<span><i class="sw frame"></i>누른 줄과 그에 연결된 줄 (소스 줄은 다시 누르면 해제)</span>' +
+  '<span><i class="sw src"></i>선택한 명령어가 읽는 값을 만든 명령어</span>' +
+  '<span><i class="sw dst"></i>선택한 명령어의 결과를 읽는 명령어</span>' +
+  '<span><i class="sw chain"></i>load 주소 계산에 쓰인 명령어</span>' +
+  '<span><i class="sw bar"></i>cycles 비중 막대</span>' +
+  '<span class="muted">소스에서는 줄 번호 칸만 초록·보라로 칠합니다</span></div>';
+
 function highlightPcs(pcs, scroll) {
   const set = new Set(pcs);
   let first = null;
@@ -1512,10 +1545,10 @@ function renderSource(d) {
   const src = d.source;
   $('#src-pane').hidden = !src;
   if (!src) {
-    $('#func-note').innerHTML = '소스 보기: ' + need('-g ELF', '가', 'xt ingest --debug-elf. 지금은 디스어셈블만 보여 줍니다. 막대 = 기준 run에서 함수 안 cycles 비중.');
+    $('#func-note').innerHTML = '소스 보기: ' + need('-g ELF', '가', 'xt ingest --debug-elf. 지금은 디스어셈블만 보여 줍니다. 막대 = 기준 run에서 함수 안 cycles 비중.') + COLOR_GUIDE;
     return;
   }
-  $('#func-note').innerHTML = '소스 줄을 누르면 그 줄의 명령어가, 명령어를 누르면 그 소스 줄이 강조됩니다.' +
+  $('#func-note').innerHTML = '소스 줄을 누르면 그 줄의 명령어가, 명령어를 누르면 그 소스 줄이 파란 테두리로 표시됩니다.' + COLOR_GUIDE +
     `<span class="src-legend"><span><i class="heat-sw"></i>cycles 비중 (기준 run, 진할수록 큼)</span>` +
     `<span><b>보통 글씨</b> 명령어가 배정된 줄 (선택 가능)</span><span class="cold-sw">흐린 글씨</span> <span>명령어 없는 줄: {, }, 주석, 컴파일러가 합친 줄</span></span>`;
   const extraKey = SRC_EXTRA[state.srcExtra] && colOK(state.srcExtra) ? state.srcExtra : 'none';
@@ -1599,7 +1632,11 @@ function renderSource(d) {
     html += `<td class="heat"${heat ? ` style="background:color-mix(in srgb, var(--heat) ${heat}%, transparent)"` : ''}></td>`;
     html += `<td class="ln">${l.no}</td><td class="code">${esc(l.text)}</td>`;
     tr.innerHTML = html;
-    if (mapped) tr.onclick = () => { highlightLine(l.no, false); highlightPcs(l.pcs, true); };
+    // a second click on the highlighted line clears it (and its instructions' frames)
+    if (mapped) tr.onclick = () => {
+      if (tr.classList.contains('hl')) { highlightLine(null, false); highlightPcs([], false); return; }
+      highlightLine(l.no, false); highlightPcs(l.pcs, true);
+    };
     tb.appendChild(tr);
   }
   $('#src-others').textContent = src.other_files.length
@@ -1735,8 +1772,31 @@ function consumers(g, i, r) {
   }
   return out;
 }
+// clear the dependence marks and both selection marks for a moment (Esc or the button);
+// "다시 보기" shows the same instruction again
+let depCtx = null;
+function clearDeps() {
+  if (!depCtx) return;
+  const { d, i } = depCtx;
+  showDeps(d, -1);
+  document.querySelectorAll('#func-table tr.sel, #func-table tr.hl, #src-table tr.hl').forEach((tr) => tr.classList.remove('sel', 'hl'));
+  const note = $('#dep-note');
+  note.innerHTML = '<span class="muted">관계 표시를 지웠습니다.</span> <button class="linkish" id="dep-again">다시 보기</button>';
+  $('#dep-again').onclick = () => {
+    const tr = $('#func-table tbody').children[i];
+    if (tr) tr.classList.add('sel');
+    const ins = d.insts[i];
+    if (d.source) highlightLine(ins.file === d.source.file ? ins.line : null, false);
+    showDeps(d, i);
+  };
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !e.target.closest('input, select, textarea') && $('#dep-note')?.querySelector('.dep-head')) clearDeps();
+});
+
 function showDeps(d, i) {
   const g = depGraph, note = $('#dep-note');
+  if (i >= 0) depCtx = { d, i };
   const rows = [...$('#func-table tbody').children];
   rows.forEach((tr) => { tr.classList.remove('dep-src', 'dep-dst', 'dep-chain'); tr.querySelector('.dep-tag')?.remove(); });
   document.querySelectorAll('#src-table tr.dep-src, #src-table tr.dep-dst').forEach((tr) => tr.classList.remove('dep-src', 'dep-dst'));
@@ -1798,8 +1858,9 @@ function showDeps(d, i) {
     else if (cyc.length) chainMsg = `<div class="dep-warn"><b>포인터 추적</b>: 이 load의 주소는 ${pcs(cyc)}에서 오고, 그 load는 이전 반복에서 자기가 읽은 값으로 다음 주소를 만듭니다 (p = p-&gt;next 형태). 그 load가 끝나야 이 load도 주소를 압니다.</div>`;
     if (chain.size) chainMsg += '<div class="muted">옅은 강조 = 이 load의 주소 계산에 쓰인 명령어 (최대 8단계).</div>';
   }
-  note.innerHTML = `<div class="dep-head">${short(i)}</div>${parts.join('')}${chainMsg}` +
+  note.innerHTML = `<div class="dep-head">${short(i)} <button class="linkish" id="dep-clear" title="관계 색과 선택 표시를 지웁니다 (Esc)">지우기 (Esc)</button></div>${parts.join('')}${chainMsg}` +
     '<div class="muted dep-foot">레지스터 의존만 봅니다 (디스어셈블 기준). 메모리를 거친 의존(store → load)은 보이지 않습니다.</div>';
+  $('#dep-clear').onclick = clearDeps;
 }
 
 
