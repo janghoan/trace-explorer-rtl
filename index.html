@@ -1,0 +1,2137 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>xtrace trace explorer</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+.uplot, .uplot *, .uplot *::before, .uplot *::after {box-sizing: border-box;}.uplot {font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";line-height: 1.5;width: min-content;}.u-title {text-align: center;font-size: 18px;font-weight: bold;}.u-wrap {position: relative;user-select: none;}.u-over, .u-under {position: absolute;}.u-under {overflow: hidden;}.uplot canvas {display: block;position: relative;width: 100%;height: 100%;}.u-axis {position: absolute;}.u-legend {font-size: 14px;margin: auto;text-align: center;}.u-inline {display: block;}.u-inline * {display: inline-block;}.u-inline tr {margin-right: 16px;}.u-legend th {font-weight: 600;}.u-legend th > * {vertical-align: middle;display: inline-block;}.u-legend .u-marker {width: 1em;height: 1em;margin-right: 4px;background-clip: padding-box !important;}.u-inline.u-live th::after {content: ":";vertical-align: middle;}.u-inline:not(.u-live) .u-value {display: none;}.u-series > * {padding: 4px;}.u-series th {cursor: pointer;}.u-legend .u-off > * {opacity: 0.3;}.u-select {background: rgba(0,0,0,0.07);position: absolute;pointer-events: none;}.u-cursor-x, .u-cursor-y {position: absolute;left: 0;top: 0;pointer-events: none;will-change: transform;}.u-hz .u-cursor-x, .u-vt .u-cursor-y {height: 100%;border-right: 1px dashed #607D8B;}.u-hz .u-cursor-y, .u-vt .u-cursor-x {width: 100%;border-bottom: 1px dashed #607D8B;}.u-cursor-pt {position: absolute;top: 0;left: 0;border-radius: 50%;border: 0 solid;pointer-events: none;will-change: transform;/*this has to be !important since we set inline "background" shorthand */background-clip: padding-box !important;}.u-axis.u-off, .u-select.u-off, .u-cursor-x.u-off, .u-cursor-y.u-off, .u-cursor-pt.u-off {display: none;}
+[hidden] { display: none !important; }
+:root {
+  color-scheme: light;
+  --surface-0: #f4f3f0;
+  --surface-1: #fcfcfb;
+  --border: #e3e2de;
+  --grid: #ecebe7;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #7a7974;
+  --accent: #2a78d6;
+  --sel: #e6effb;
+  --bar: #9ec5f4;
+  /* run lines: categorical slots 1-3 */
+  --run-1: #2a78d6; --run-2: #eb6834; --run-3: #1baf7a;
+  /* function band: categorical slots 4-8, other = gray */
+  --fn-1: #eda100; --fn-2: #e87ba4; --fn-3: #008300; --fn-4: #6250d6; --fn-5: #e34948; --fn-other: #b9b8b2;
+  --good: #0ca30c; --critical: #d03b3b;
+  /* CPI stack categories */
+  --heat: #d95f0e;
+  --gutter: #efeee9; --gutter-rule: #b9b8b2; --code: #1d1d1b;
+  --cat-base: #c9c8c1; --cat-branch: #eda100; --cat-pf_use: #1baf7a; --cat-l1_miss: #86b6ef; --cat-l2_miss: #1c5cab;
+  --cat-frontend: #f5d38a; --cat-refill: #eda100; --cat-issue_wait: #a8dcc6; --cat-execute: #1baf7a;
+  --cat-mem_hit: #cde2fb; --cat-mem_replay: #9ec5f4; --cat-mem_tlb: #6250d6; --cat-mem_l1_miss: #5598e7;
+  --cat-mem_l2_miss: #1c5cab; --cat-mem_miss: #2a78d6;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --cat-frontend: #8a6a1f; --cat-refill: #c98500; --cat-issue_wait: #2f6f58; --cat-execute: #199e70;
+    --cat-mem_hit: #184f95; --cat-mem_replay: #256abf; --cat-mem_tlb: #9085e9; --cat-mem_l1_miss: #3987e5;
+    --cat-mem_l2_miss: #86b6ef; --cat-mem_miss: #5598e7;
+    --heat: #f28e2b;
+    --gutter: #20201e; --gutter-rule: #55544f; --code: #e8e7e3;
+    --cat-base: #4a4945; --cat-branch: #c98500; --cat-pf_use: #199e70; --cat-l1_miss: #1c5cab; --cat-l2_miss: #6da7ec;
+    color-scheme: dark;
+    --surface-0: #121211; --surface-1: #1a1a19; --border: #33332f; --grid: #2a2a27;
+    --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+    --accent: #3987e5; --sel: #1f3048; --bar: #1c5cab;
+    --run-1: #3987e5; --run-2: #d95926; --run-3: #199e70;
+    --fn-1: #c98500; --fn-2: #d55181; --fn-3: #0ca30c; --fn-4: #9085e9; --fn-5: #e66767; --fn-other: #55544f;
+  }
+}
+:root[data-theme="dark"] {
+    --cat-frontend: #8a6a1f; --cat-refill: #c98500; --cat-issue_wait: #2f6f58; --cat-execute: #199e70;
+    --cat-mem_hit: #184f95; --cat-mem_replay: #256abf; --cat-mem_tlb: #9085e9; --cat-mem_l1_miss: #3987e5;
+    --cat-mem_l2_miss: #86b6ef; --cat-mem_miss: #5598e7;
+    --heat: #f28e2b;
+    --gutter: #20201e; --gutter-rule: #55544f; --code: #e8e7e3;
+    --cat-base: #4a4945; --cat-branch: #c98500; --cat-pf_use: #199e70; --cat-l1_miss: #1c5cab; --cat-l2_miss: #6da7ec;
+  color-scheme: dark;
+  --surface-0: #121211; --surface-1: #1a1a19; --border: #33332f; --grid: #2a2a27;
+  --text-primary: #f0efec; --text-secondary: #c3c2b7; --text-muted: #8f8e86;
+  --accent: #3987e5; --sel: #1f3048; --bar: #1c5cab;
+  --run-1: #3987e5; --run-2: #d95926; --run-3: #199e70;
+  --fn-1: #c98500; --fn-2: #d55181; --fn-3: #0ca30c; --fn-4: #9085e9; --fn-5: #e66767; --fn-other: #55544f;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+.mono { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 12px; }
+.muted { color: var(--text-muted); }
+h1 { font-size: 16px; margin: 0 0 8px; }
+h2 { font-size: 16px; margin: 0; }
+h3 { font-size: 14px; margin: 0; }
+button { font: inherit; color: var(--text-primary); background: var(--surface-1); border: 1px solid var(--border);
+  border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+#app { display: grid; grid-template-columns: 340px minmax(0, 1fr); min-height: 100vh; }
+#side { border-right: 1px solid var(--border); background: var(--surface-1); padding: 12px; overflow: auto; max-height: 100vh; position: sticky; top: 0; }
+.side-head input { width: 100%; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px;
+  background: var(--surface-0); color: var(--text-primary); margin-bottom: 8px; }
+#main { padding: 14px 18px; min-width: 0; }
+.view-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; flex-wrap: wrap; }
+.range-ctl { display: flex; gap: 8px; align-items: center; }
+.chart { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; margin: 6px 0; padding: 4px 2px 0; }
+.legend { display: flex; gap: 14px; flex-wrap: wrap; margin: 8px 0 2px; }
+.legend .chip { display: inline-flex; align-items: center; gap: 6px; color: var(--text-secondary); }
+.legend .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+.hint { margin: 4px 0 14px; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
+#stats-note, #range-note { min-width: 0; overflow-wrap: anywhere; }
+.tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.tbl-wrap { overflow: auto; max-height: 72vh; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; }
+.tbl { border-collapse: collapse; width: 100%; }
+.tbl th, .tbl td { padding: 4px 8px; border-bottom: 1px solid var(--grid); text-align: left; white-space: nowrap; }
+.tbl th { position: sticky; top: 0; background: var(--surface-1); color: var(--text-secondary); font-weight: 600; z-index: 1; }
+.tbl th[data-sort] { cursor: pointer; }
+.tbl th[data-sort]:hover { color: var(--text-primary); }
+.tbl th.grp { text-align: center; border-bottom: 1px solid var(--border); cursor: default; }
+.tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tbl tbody tr { cursor: pointer; }
+.tbl tbody tr:hover { background: var(--sel); }
+.tbl tbody tr.sel { background: var(--sel); outline: 1px solid var(--accent); }
+#slice-table td { font-size: 12px; }
+.pos { color: var(--good); }
+.neg { color: var(--critical); }
+.bar { position: relative; }
+.bar > i { position: absolute; left: 0; top: 3px; bottom: 3px; background: var(--bar); border-radius: 2px; opacity: .55; }
+.bar > span { position: relative; }
+#func-panel { margin-top: 16px; }
+.u-legend { font-size: 12px; color: var(--text-secondary); }
+.u-legend .u-series th { cursor: pointer; }
+@media (max-width: 900px) { #app { grid-template-columns: minmax(0, 1fr); } #side { position: static; max-height: none; } }
+.func-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; }
+.func-grid .tbl-wrap { max-height: 85vh; }
+/* side by side only when the instruction table's number columns fit; stacked, both tables share one screen */
+@media (max-width: 1499px) { .func-grid { grid-template-columns: minmax(0, 1fr); } .func-grid .tbl-wrap { max-height: 70vh; } }
+#src-file { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+#src-table { font-size: 12px; }
+#src-table td, #src-table th { padding: 2px 8px; border-bottom: none; }
+#src-table td.g, #src-table th.g { background: var(--gutter); color: var(--text-secondary); font-size: 11px; }
+#src-table td.ln, #src-table th.ln { color: var(--text-muted); text-align: right; padding-left: 12px; user-select: none; border-left: 2px solid var(--gutter-rule); }
+#src-table td.code { white-space: pre; color: var(--code); font-size: 12.5px; }
+#src-table th.code-h { color: var(--text-muted); font-weight: 400; }
+#src-table tr.cold td.code { color: var(--text-muted); }
+#src-table tr.mapped { cursor: pointer; }
+#src-table tr.mapped:hover td.code, #src-table tr.hl td.code { background: var(--sel); }
+#src-table td.heat, #src-table th.heat { width: 5px; min-width: 5px; padding: 0; }
+#src-table td.ln { border-left: none; }
+#src-table th.ln { border-left: none; }
+#src-table tr.fold td { color: var(--text-muted); background: var(--gutter); font-size: 11px; cursor: pointer; text-align: center; padding: 1px 8px; }
+#src-table tr.fold:hover td { color: var(--text-primary); }
+.src-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 4px; font-size: 12px; }
+.src-legend b { font-weight: 600; color: var(--code); }
+.src-legend .cold-sw { color: var(--text-muted); margin-right: -10px; }
+.heat-sw { display: inline-block; width: 5px; height: 12px; margin-right: 5px; vertical-align: -1px; border-radius: 1px;
+           background: linear-gradient(var(--heat), color-mix(in srgb, var(--heat) 15%, transparent)); }
+#src-table tr.hl td.g { background: var(--sel); }
+.gbar { position: relative; min-width: 52px; }
+.gbar > i { position: absolute; left: 0; top: 2px; bottom: 2px; background: var(--bar); opacity: .7; border-radius: 2px; }
+.gbar > span { position: relative; }
+#src-file, #src-others { margin: 4px 0; overflow-wrap: anywhere; }
+tr.hl { background: var(--sel); }
+
+.howto { margin: 6px 0 4px; padding: 8px 12px 8px 30px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; color: var(--text-secondary); }
+.howto li { margin: 2px 0; }
+.howto b { color: var(--text-primary); }
+.panel { background: var(--surface-1); border: 1px solid var(--accent); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
+.panel .tbl-wrap { border: none; }
+.more-charts { margin: 8px 0 14px; }
+.more-charts summary { cursor: pointer; color: var(--text-secondary); }
+.stackbar { display: flex; height: 14px; border-radius: 3px; overflow: hidden; min-width: 120px; }
+.stackbar > span { display: block; height: 100%; }
+.win-run { display: grid; grid-template-columns: 90px 70px minmax(120px, 1fr); gap: 8px; align-items: center; margin: 3px 0; }
+.cat-legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 6px 0; color: var(--text-secondary); font-size: 12px; }
+.cat-legend .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; margin-right: 4px; }
+.chart { cursor: crosshair; }
+#src-table td.g.pos { color: var(--good); }
+#src-table td.g.neg { color: var(--critical); }
+.src-load { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 4px 0 8px; font-size: 12px; }
+.btn-like { font: inherit; color: #fff; background: var(--accent); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+.btn-like:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.run-ctl { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin-top: 6px; }
+.run-chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+.run-chk .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.run-ref { display: inline-flex; align-items: center; gap: 6px; }
+.stats-view { margin: 8px 0 12px; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
+.stats-view > summary { cursor: pointer; font-weight: 600; }
+.stats-view .tbl-wrap { max-height: 45vh; border: none; }
+#stats-q { padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-0); color: var(--text-primary); min-width: 220px; }
+.stab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.td-bar { min-width: 120px; }
+.td-bar > i { opacity: .35; }
+tr.td-l1 td { font-weight: 600; }
+.st-desc { font-family: system-ui, sans-serif; font-size: 11px; white-space: normal; max-width: 520px; }
+tr.cfg-diff td { background: var(--sel); }
+#stats-table tbody tr { cursor: default; }
+.st-src { font-size: 12px; white-space: pre; overflow: hidden; text-overflow: ellipsis; max-width: 460px; color: var(--text-primary); }
+
+/* "'X'가 필요합니다": shown wherever a view is empty because an input is missing */
+.need { display: inline-block; font-weight: 600; color: var(--text-primary); background: var(--surface-1);
+        border: 1px solid var(--border); border-radius: 4px; padding: 1px 7px; margin-right: 4px; }
+.need-row { margin: 4px 0 8px; font-size: 13px; overflow-wrap: anywhere; }
+.need-row > span.item { display: inline-block; margin-right: 12px; }
+#func-table td.asm { max-width: 30ch; }
+#func-table td.asm > span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#src-table tbody tr.cold:hover { background: none; }
+#func-table tr.cold td { color: var(--text-muted); }
+
+/* first column stays put while wide tables scroll sideways */
+#range-table td:first-child, #win-table td:first-child, #stats-table td:first-child { position: sticky; left: 0; background: var(--surface-1); z-index: 0; }
+#range-table th:first-child, #win-table th:first-child, #stats-table th:first-child { left: 0; z-index: 2; }
+#range-table tbody tr:hover td:first-child, #win-table tbody tr:hover td:first-child { background: var(--sel); }
+#range-table tr.sel td:first-child, #win-table tr.sel td:first-child { background: var(--sel); }
+/* share of the total Δcycles: bar in the sign's colour */
+.cbar { position: relative; min-width: 70px; }
+.cbar > i { position: absolute; right: 0; top: 3px; bottom: 3px; border-radius: 2px; opacity: .22; background: var(--text-muted); }
+.cbar.neg > i { background: var(--critical); }
+.cbar.pos > i { background: var(--good); }
+.cbar > span { position: relative; }
+#range-table tr.total td { font-weight: 600; border-bottom: 2px solid var(--border); cursor: default; }
+#range-table tr.total:hover { background: none; }
+#stats-table tr.sect td { font-weight: 600; color: var(--text-secondary); background: var(--surface-0); font-size: 12px; }
+#stats-table tr.click { cursor: pointer; }
+#stats-table.loading { opacity: .4; }
+.linkish { border: none; background: none; color: var(--accent); padding: 0 4px; font-size: 12px; }
+.linkish:hover { text-decoration: underline; }
+.howto { position: relative; }
+#howto-close { position: absolute; right: 8px; top: 6px; }
+#slice-sub { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+.run-ipc { display: inline-flex; align-items: center; gap: 5px; color: var(--text-secondary); }
+.run-ipc .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+.summary { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center; margin: 8px 0; padding: 8px 12px;
+           background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; }
+.sum-item { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.sum-chip { color: var(--text-secondary); }
+.sum-chip b { color: var(--text-primary); }
+.sum-fn { padding: 1px 8px; }
+.one-run #stats-table, .one-run #range-table { width: auto; min-width: min(720px, 100%); }
+.u-title { font-size: 14px !important; }
+@media (max-width: 600px) {
+  .range-ctl { flex-wrap: wrap; gap: 6px; }
+  .range-ctl #range-label { flex-basis: 100%; }
+  .range-ctl button { white-space: nowrap; padding: 3px 8px; }
+}
+
+/* pop-out window: only the chosen panel, full height */
+body[data-view] #app { grid-template-columns: minmax(0, 1fr); }
+body[data-view] #side, body[data-view] #view > .view-head, body[data-view] #summary, body[data-view] #stats-view,
+body[data-view] #howto, body[data-view] #legend-funcs, body[data-view] #hover-func, body[data-view] #chart-ipc,
+body[data-view] #chart-spd, body[data-view] #chart-stack, body[data-view] #stack-need, body[data-view] .more-charts,
+body[data-view] .popout, body[data-view] #no-trace { display: none !important; }
+body[data-view="func"] #win-panel, body[data-view="func"] #range-tabs, body[data-view="func"] #range-wrap,
+body[data-view="win"] #range-tabs, body[data-view="win"] #range-wrap,
+body[data-view="table"] #win-panel { display: none !important; }
+body[data-view] #main { padding: 8px 12px; }
+body[data-view] #func-panel { margin-top: 0; }
+body[data-view] .tbl-wrap, body[data-view] .func-grid .tbl-wrap { max-height: calc(100vh - 150px); }
+body[data-view="func"] .func-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { body[data-view="func"] .func-grid { grid-template-columns: minmax(0, 1fr); } }
+.popout { font-size: 12px; padding: 2px 8px; }
+#range-tabs .popout { margin-left: auto; }
+/* register dependences of the selected instruction */
+.dep-note { margin: 6px 0 8px; font-size: 12.5px; display: grid; gap: 2px; }
+.dep-note .dep-head { font-weight: 600; }
+.dep-note .loop { font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 3px; padding: 0 4px; }
+.dep-warn { margin-top: 4px; padding: 4px 8px; border-left: 3px solid var(--heat); background: var(--surface-0); }
+.dep-foot { font-size: 11px; }
+.dep-sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.dep-sw.src { background: var(--run-3); }
+.dep-sw.dst { background: var(--fn-4); }
+#func-table tr.dep-chain td { background: color-mix(in srgb, var(--run-3) 8%, transparent); }
+#func-table tr.dep-src td { background: color-mix(in srgb, var(--run-3) 22%, transparent); }
+#func-table tr.dep-dst td { background: color-mix(in srgb, var(--fn-4) 20%, transparent); }
+#src-table tr.dep-src td.code { box-shadow: inset 3px 0 0 var(--run-3); }
+#src-table tr.dep-dst td.code { box-shadow: inset 3px 0 0 var(--fn-4); }
+.dep-tag { margin-left: 6px; font-size: 10.5px; color: var(--text-secondary); }
+
+/* RTL slice with periodic XSPerf dumps only: IPC timeline, no per-PC views */
+body.series-only #chart-stack, body.series-only #howto, body.series-only #legend-funcs, body.series-only #range-tabs,
+body.series-only #range-wrap, body.series-only #func-panel, body.series-only #win-panel, body.series-only #btn-allwin,
+body.series-only #hover-func { display: none !important; }
+body.series-only .chart { cursor: default; }
+#stats-table td.mono { white-space: normal; overflow-wrap: anywhere; min-width: 260px; max-width: 560px; }
+
+/* artifact page contract: side gutter, phone width */
+#side { padding-left: max(12px, env(safe-area-inset-left, 0px)); }
+#main { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 900px) { #side { padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); } }
+html, body { background: var(--surface-0); }
+.snapshot-note { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; color: var(--text-secondary); }
+.chart { overflow-x: auto; }
+
+</style>
+</head>
+<body>
+
+<div id="app">
+  <aside id="side">
+    <div class="side-head">
+      <h1>xtrace</h1>
+      <input id="slice-filter" type="search" placeholder="slice 필터 (예: mcf)">
+    </div>
+    <table id="slice-table" class="tbl">
+      <thead><tr><th>slice</th><th class="num">weight</th><th class="num">IPC ref</th><th class="num" title="기준 run 대비 가장 좋은 run의 IPC 변화">ΔIPC</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </aside>
+  <main id="main">
+    <div class="snapshot-note">RTL emu 데모: XiangShan RTL(Verilator emu, DefaultConfig) 결과만으로 만든 화면입니다. 작은 공개 벤치(demo.c)를 L2 prefetch 켬(bop)·끔(pfoff)으로 돌렸고, 명령어별 단계 cycle은 ChiselDB(perfCCT), 구간별 miss·통계는 XSPerf 카운터에서 왔습니다. gem5 결과는 섞지 않았습니다.</div>
+    <div id="empty" class="muted">왼쪽에서 slice를 고르세요.</div>
+    <section id="view" hidden>
+      <header class="view-head">
+        <div>
+          <h2 id="slice-title"></h2>
+          <div id="slice-sub" class="muted"></div>
+          <div id="run-ctl" class="run-ctl" hidden></div>
+        </div>
+        <div class="range-ctl">
+          <span id="range-label" class="mono"></span>
+          <button id="btn-allwin" title="지금 보이는 구간 전체의 원인별 cycles와 명령어 순위">보이는 구간 명령어 순위</button>
+          <button id="btn-measured" title="warmup 이후 측정 구간 (기본)">측정 구간</button>
+          <button id="btn-reset" title="warmup 포함 전체 run">전체 (warmup 포함)</button>
+        </div>
+      </header>
+      <div id="summary" class="summary" hidden></div>
+      <details id="stats-view" class="stats-view" open>
+        <summary>gem5 통계로 보기 <span class="muted">(stats.txt, config.json: trace 없이도 됨)</span></summary>
+        <div class="tabs">
+          <button class="stab active" data-st="topdown">top-down</button>
+          <button class="stab" data-st="stats">통계 diff</button>
+          <button class="stab" data-st="config">설정 diff</button>
+          <button class="stab" data-st="branches">분기 예측 실패 (PC)</button>
+          <button class="stab" data-st="rtlcmp" hidden title="XSPerf 카운터로 계산한 IPC·miss·TLB·prefetch">핵심 지표</button>
+          <input id="stats-q" type="search" placeholder="통계 이름 검색 (예: l2, prefetcher.accuracy)" hidden>
+          <label id="stats-all-l" class="muted" hidden><input id="stats-all" type="checkbox"> 같은 값도 보기</label>
+          <span id="stats-note" class="muted"></span>
+        </div>
+        <div class="tbl-wrap"><table id="stats-table" class="tbl"><thead></thead><tbody></tbody></table></div>
+      </details>
+      <div id="trace-view">
+      <ol class="howto" id="howto">
+        <button id="howto-close" class="linkish" title="다시 보지 않기">닫기 ×</button>
+        <li><b>IPC</b>와 <b>누적 Δcycles</b>에서 느려진 곳(오르막)을 찾습니다. 드래그하면 확대, 더블클릭하면 측정 구간으로 돌아갑니다.</li>
+        <li><b>CPI stack</b>에서 그곳의 명령어당 cycles가 어느 원인으로 늘었는지 봅니다. 아래 함수 표는 Δcycles가 큰 순입니다.</li>
+        <li>차트의 그 지점을 <b>클릭</b>하면, 그 구간에서 cycles를 가장 많이 쓴 명령어가 나옵니다.</li>
+        <li>명령어를 누르면 <b>소스 줄</b>과, 그 명령어가 시간 축 어디에서 비싼지가 나옵니다.</li>
+      </ol>
+      <div id="legend-funcs" class="legend"></div>
+      <div id="hover-func" class="muted mono">&nbsp;</div>
+      <div id="chart-ipc" class="chart"></div>
+      <div id="chart-spd" class="chart"></div>
+      <div id="chart-stack" class="chart"></div>
+      <div id="stack-need" class="need-row" hidden></div>
+      <section id="win-panel" class="panel" hidden>
+        <header class="view-head">
+          <h3 id="win-title"></h3>
+          <span><button class="popout" data-view="win" title="이 표를 새 창으로 (원래 창과 같이 움직임)">새 창 ↗</button> <button id="win-close">닫기</button></span>
+        </header>
+        <div id="win-summary"></div>
+        <div class="tbl-wrap"><table id="win-table" class="tbl"><thead></thead><tbody></tbody></table></div>
+      </section>
+      <details class="more-charts">
+        <summary>miss·prefetch 지표 차트</summary>
+        <div id="chart-mpki" class="chart"></div>
+      </details>
+
+      <div class="tabs" id="range-tabs">
+        <button class="tab active" data-by="func">함수</button>
+        <button class="tab" data-by="pc">PC</button>
+        <span id="range-note" class="muted"></span>
+        <button class="popout" data-view="table" title="함수/PC 표를 새 창으로 (원래 창과 같이 움직임)">새 창 ↗</button>
+      </div>
+      <div class="tbl-wrap" id="range-wrap"><table id="range-table" class="tbl"><thead></thead><tbody></tbody></table></div>
+
+      <section id="func-panel" hidden>
+        <header class="view-head">
+          <h3 id="func-title" class="mono"></h3>
+          <span><button class="popout" data-view="func" title="소스·명령어 패널을 새 창으로 (원래 창에서 고른 함수를 따라감)">새 창 ↗</button> <button id="func-close">닫기</button></span>
+        </header>
+        <p id="func-note" class="muted"></p>
+        <div id="chart-pc" class="chart" hidden></div>
+        <div id="dep-note" class="dep-note"></div>
+        <div class="func-grid">
+          <div id="src-pane">
+            <div id="src-file" class="muted mono"></div>
+            <div class="tbl-wrap"><table id="src-table" class="tbl mono"><thead></thead><tbody></tbody></table></div>
+            <div id="src-others" class="muted mono"></div>
+          </div>
+          <div class="tbl-wrap"><table id="func-table" class="tbl mono"><thead></thead><tbody></tbody></table></div>
+        </div>
+      </section>
+      </div>
+      <p id="no-trace" hidden><span class="need">'ArchDB'가 필요합니다</span>
+        <span class="muted">IPC·CPI 그래프, 구간 표, 소스 패널은 명령어 단위 기록이 있어야 나옵니다. gem5를 <code>--enable-arch-db --arch-db-dump-lifetime</code>로 돌려 다시 ingest하세요 (commit trace로도 됩니다). 지금은 gem5 통계만 보여 줍니다.</span></p>
+    </section>
+  </main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
+<script>
+'use strict';
+// Serverless implementation of the xt serve API over data.json (scripts/export_static.py).
+// app.js uses window.XT_API when it exists; the answers match xtrace/gui/server.py.
+(function () {
+  const COUNTERS = ['miss_l1', 'miss_l2', 'miss_l3', 'pf_l1', 'pf_l2', 'pf_l3', 'mispred'];
+  const N_TOP = 5;
+  let DATA = null;
+  const bySid = {};
+
+  async function load() {
+    if (DATA) return;
+    const r = await fetch('data.json');
+    if (!r.ok) throw new Error('data.json을 불러오지 못했습니다 (' + r.status + ')');
+    DATA = await r.json();
+    for (const s of DATA.slices) bySid[s.id] = s;
+  }
+  const ref = (s) => s.runs[s.reference];
+  const nwin = (r) => r.win.ticks.length;
+
+  function measured(r, warm) {
+    if (!r.win) return [r.meta.stats_ninst || 0, r.meta.stats_cycles || 1];   // stats-only run
+    const a = Math.floor(warm / r.meta.W);
+    let t = 0, i = 0;
+    for (let k = a; k < nwin(r); k++) { t += r.win.ticks[k]; i += r.win.inst[k]; }
+    return [i, t / r.meta.period];
+  }
+
+  function topFuncs(s) {
+    if (s._top) return s._top;
+    const wf = ref(s).win_func, cnt = new Float64Array(s.func_names.length);
+    for (let k = 0; k < wf[0].length; k++) cnt[wf[1][k]] += wf[2][k];
+    s._top = [...cnt.keys()].filter((i) => cnt[i] > 0 && s.func_names[i] !== 'other')
+      .sort((a, b) => cnt[b] - cnt[a]).slice(0, N_TOP);
+    return s._top;
+  }
+
+  function slices() {
+    return DATA.slices.map((s) => {
+      const [ri, rc] = measured(ref(s), s.warm);
+      return {
+        id: s.id, workload: s.workload, slice: s.slice, weight: s.weight, warm: s.warm, reference: s.reference,
+        has_trace: s.has_trace !== false, has_timeline: s.has_trace !== false,
+        kind: s.kind || 'gem5',
+        has_rtl: !!(s.keymetrics && s.keymetrics.has_rtl),
+        runs: s.run_order.map((n) => {
+          const r = s.runs[n], [i, c] = measured(r, s.warm), chk = s.run_checks[n];
+          const bl = r.meta.stats_blocks || [];
+          return { name: n, ninst: r.meta.ninst || i, ipc: i / c, speedup: (rc / ri) / (c / i), source: r.meta.source, kind: r.meta.kind || 'gem5',
+                   has_trace: !!r.win, has_series: false, xsperf_cols: r.meta.xsperf_cols || [],
+                   blocks_ok: bl.length ? bl.every((b) => b.ok) : null, pc_ok: chk ? chk.ok : true };
+        }),
+      };
+    });
+  }
+
+  function timeline(s, lo, hi, points) {
+    const R = ref(s), W = R.meta.W, n = nwin(R);
+    const a = Math.max(0, Math.min(n, Math.floor(lo / W)));
+    const b = hi == null ? n : Math.max(a + 1, Math.min(n, Math.ceil(hi / W)));
+    const f = Math.max(1, Math.ceil((b - a) / Math.max(points, 1)));
+    const x = [];
+    for (let k = a; k < b; k += f) x.push(k * W);
+    const runs = {}, cyc = {};
+    for (const nm of s.run_order) {
+      const r = s.runs[nm], m = x.length;
+      const sum = (col) => { const o = new Float64Array(m); for (let k = a; k < b; k++) o[Math.floor((k - a) / f)] += r.win[col][k]; return o; };
+      const t = sum('ticks'), ins = sum('inst'), c = t.map((v) => v / r.meta.period);
+      const per = (col) => { const v = sum(col); return [...v].map((z, j) => ins[j] ? z * 1000 / ins[j] : null); };
+      cyc[nm] = c;
+      const stack = {};
+      for (const k of s.cats) {
+        const o = new Float64Array(m);
+        const col = r.cat[k];
+        if (col) for (let w = a; w < b; w++) o[Math.floor((w - a) / f)] += col[w];
+        stack[k] = [...o].map((z, j) => ins[j] ? z / r.meta.period / ins[j] : null);
+      }
+      runs[nm] = {
+        stack, cycles: [...c],
+        ipc: [...c].map((v, j) => v > 0 ? ins[j] / v : null),
+        mpki_l1: per('miss_l1'), mpki_l2: per('miss_l2'), mpki_l3: per('miss_l3'),
+        pfpki_l1: per('pf_l1'), pfpki_l2: per('pf_l2'), brmpki: per('mispred'),
+      };
+    }
+    const rc = cyc[s.reference];
+    for (const nm of s.run_order) runs[nm].speedup = [...cyc[nm]].map((v, j) => v > 0 ? rc[j] / v : null);
+    // dominant function of the reference run per point
+    const nb = x.length, wf = R.win_func, best = new Map();
+    for (let k = 0; k < wf[0].length; k++) {
+      const w = wf[0][k];
+      if (w < a || w >= b) continue;
+      const key = Math.floor((w - a) / f) * 100000 + wf[1][k];
+      best.set(key, (best.get(key) || 0) + wf[2][k]);
+    }
+    const dom = new Array(nb).fill(0), dv = new Array(nb).fill(-1);
+    for (const [key, v] of best) {
+      const j = Math.floor(key / 100000), fid = key % 100000;
+      if (v > dv[j] || (v === dv[j] && fid < dom[j])) { dv[j] = v; dom[j] = fid; }
+    }
+    const fn = {};
+    for (const d of dom) fn[d] = s.func_names[d];
+    return { x, step: f * W, factor: f, lo: a * W, hi: b * W, total: n * W, runs, run_order: s.run_order,
+             reference: s.reference, dom, func_names: fn, top_funcs: topFuncs(s).map((i) => s.func_names[i]), warm: s.warm,
+             cats: s.cats };
+  }
+
+  function table(s, lo, hi, keyOf) {
+    const C = ref(s).meta.CHUNK, c0 = Math.floor(lo / C), c1 = Math.ceil(hi / C);
+    const tabs = {};
+    for (const nm of s.run_order) {
+      const p = s.runs[nm].pc_chunk, t = new Map();
+      for (let k = 0; k < p.chunk.length; k++) {
+        if (p.chunk[k] < c0 || p.chunk[k] >= c1) continue;
+        const key = keyOf(p.pc[k]);
+        let row = t.get(key);
+        if (!row) { row = { ticks: 0, inst: 0 }; for (const c of COUNTERS) row[c] = 0; t.set(key, row); }
+        row.ticks += p.ticks[k]; row.inst += p.inst[k];
+        for (const c of COUNTERS) row[c] += p[c][k];
+      }
+      tabs[nm] = t;
+    }
+    return [tabs, [c0 * C, c1 * C]];
+  }
+
+  function metrics(r, row) {
+    if (!row) return null;
+    const cyc = row.ticks / r.meta.period, ins = row.inst;
+    const d = { inst: ins, cycles: Math.round(cyc * 10) / 10, cpi: ins ? Math.round(cyc / ins * 1000) / 1000 : null };
+    for (const c of COUNTERS) d[c] = row[c];
+    for (const l of [1, 2]) { const pf = d['pf_l' + l], ms = d['miss_l' + l]; d['cov_l' + l] = pf + ms ? pf / (pf + ms) : null; }
+    return d;
+  }
+
+  const info = (s, pc) => s.pcinfo[String(pc)] || ['?', 0, null, null];
+
+  function range(s, lo, hi, by, limit) {
+    const keyOf = by === 'func' ? (pc) => info(s, pc)[1] : (pc) => pc;
+    const [tabs, sn] = table(s, lo, hi, keyOf);
+    const keys = new Set();
+    for (const t of Object.values(tabs)) for (const k of t.keys()) keys.add(k);
+    const tot = {};
+    for (const nm of s.run_order) { let x = 0; for (const r of tabs[nm].values()) x += r.ticks; tot[nm] = x / s.runs[nm].meta.period; }
+    const rf = s.reference, rows = [];
+    for (const k of keys) {
+      const m = {};
+      for (const nm of s.run_order) m[nm] = metrics(s.runs[nm], tabs[nm].get(k));
+      const label = by === 'func' ? s.func_names[k] : info(s, k)[0];
+      const func = by === 'func' ? s.func_names[k] : s.func_names[info(s, k)[1]];
+      const rc = m[rf] ? m[rf].cycles : 0;
+      rows.push({ key: by === 'func' ? k : k.toString(16), label, func, share: tot[rf] ? rc / tot[rf] : 0, runs: m });
+    }
+    rows.sort((a, b) => (b.runs[rf]?.cycles ?? 0) - (a.runs[rf]?.cycles ?? 0));
+    return { by, lo: sn[0], hi: sn[1], chunk: ref(s).meta.CHUNK, total_cycles: tot, rows: rows.slice(0, limit),
+             nrows: rows.length, reference: rf, run_order: s.run_order };
+  }
+
+  function sourceView(s, insts, context = 4) {
+    const byFile = {};
+    for (const i of insts) if (i.file) (byFile[i.file] = byFile[i.file] || []).push(i);
+    const files = Object.keys(byFile);
+    if (!files.length) return null;
+    const main = files.sort((a, b) => byFile[b].length - byFile[a].length)[0];
+    const src = s.sources[main];
+    const used = [...new Set(byFile[main].map((i) => i.line))].sort((a, b) => a - b);
+    const lo = Math.max(1, used[0] - context);
+    const last = src ? src.first + src.lines.length - 1 : used[used.length - 1] + context;
+    const hi = Math.min(last, used[used.length - 1] + context);
+    const agg = {};
+    for (const i of byFile[main]) {
+      const a = agg[i.line] = agg[i.line] || { pcs: [], runs: {} };
+      a.pcs.push(i.pc);
+      for (const [nm, m] of Object.entries(i.runs)) {
+        if (!m) continue;
+        const t = a.runs[nm] = a.runs[nm] || { inst: 0, cycles: 0, miss_l1: 0, miss_l2: 0, miss_l3: 0, pf_l1: 0, pf_l2: 0, mispred: 0 };
+        for (const k of Object.keys(t)) t[k] += m[k];
+      }
+    }
+    const lines = [];
+    for (let no = lo; no <= hi; no++) {
+      const a = agg[no];
+      const text = src && no >= src.first && no - src.first < src.lines.length ? src.lines[no - src.first] : '';
+      lines.push({ no, text, pcs: a ? a.pcs : [], runs: a ? a.runs : {} });
+    }
+    const others = files.filter((f) => f !== main).map((f) => ({
+      file: f, n_pcs: byFile[f].length, lines: [...new Set(byFile[f].map((i) => i.line))].sort((a, b) => a - b).slice(0, 20) }));
+    return { file: main, readable: !!src && !src.redacted, redacted: !!(src && src.redacted), lines, other_files: others };
+  }
+
+  function func(s, name, lo, hi) {
+    const pcs = s.funcs[name];
+    if (!pcs) throw new Error('404 no function ' + name);
+    const [tabs, sn] = table(s, lo, hi, (pc) => pc);
+    const insts = pcs.map((pc) => {
+      const [asm, , file, line] = info(s, pc), runs = {};
+      for (const nm of s.run_order) runs[nm] = metrics(s.runs[nm], tabs[nm].get(pc));
+      return { pc: pc.toString(16), asm, file, line, runs };
+    });
+    return { name, lo: sn[0], hi: sn[1], insts, source: sourceView(s, insts), reference: s.reference, run_order: s.run_order };
+  }
+
+  function windowPcs(s, lo, hi, limit) {
+    // the window x PC table may be stored coarser (win_pc_factor base windows per row): snap to it
+    const W = ref(s).meta.W, wf = s.win_pc_factor || 1;
+    const w0 = Math.floor(lo / W / wf) * wf, w1 = Math.max(w0 + wf, Math.ceil(hi / W / wf) * wf);
+    const c0 = w0 / wf, c1 = w1 / wf;
+    const per = {}, totals = {};
+    for (const nm of s.run_order) {
+      const r = s.runs[nm], wp = r.win_pc, t = new Map();
+      for (let k = 0; k < wp.win.length; k++) {
+        if (wp.win[k] < c0 || wp.win[k] >= c1) continue;
+        let row = t.get(wp.pc[k]);
+        if (!row) { row = { ticks: 0, inst: 0, miss_l1: 0, miss_l2: 0, pf_use: 0 }; t.set(wp.pc[k], row); }
+        for (const c of Object.keys(row)) row[c] += wp[c][k];
+      }
+      per[nm] = t;
+      let tk = 0, ins = 0;
+      for (let w = w0; w < w1; w++) { tk += r.win.ticks[w]; ins += r.win.inst[w]; }
+      const cyc = tk / r.meta.period, stack = {};
+      for (const c of s.cats) { let z = 0; const col = r.cat[c]; if (col) for (let w = w0; w < w1; w++) z += col[w]; stack[c] = z / r.meta.period; }
+      totals[nm] = { cycles: cyc, inst: ins, ipc: cyc ? ins / cyc : null, stack };
+    }
+    const keys = new Set();
+    for (const t of Object.values(per)) for (const k of t.keys()) keys.add(k);
+    const rows = [];
+    for (const k of keys) {
+      const [asm, fid, file, line] = info(s, k), m = {};
+      for (const nm of s.run_order) {
+        const d = per[nm].get(k);
+        if (!d) { m[nm] = null; continue; }
+        const cyc = d.ticks / s.runs[nm].meta.period;
+        m[nm] = { cycles: Math.round(cyc * 10) / 10, inst: d.inst, cpi: d.inst ? Math.round(cyc / d.inst * 100) / 100 : null,
+                  miss_l1: d.miss_l1, miss_l2: d.miss_l2, pf_use: d.pf_use,
+                  share: totals[nm].cycles ? cyc / totals[nm].cycles : 0 };
+      }
+      rows.push({ pc: k.toString(16), asm, func: s.func_names[fid], file, line, runs: m });
+    }
+    const rf = s.reference;
+    rows.sort((a, b) => ((b.runs[rf]?.cycles ?? 0) - (a.runs[rf]?.cycles ?? 0)) || (parseInt(a.pc, 16) - parseInt(b.pc, 16)));
+    return { lo: w0 * W, hi: w1 * W, totals, rows: rows.slice(0, limit), reference: rf, run_order: s.run_order, cats: s.cats };
+  }
+
+  function pcSeries(s, pcHex, lo, hi, points) {
+    const R = ref(s), W = R.meta.W, n = nwin(R);
+    const a = Math.max(0, Math.min(n, Math.floor(lo / W)));
+    const b = hi == null ? n : Math.max(a + 1, Math.min(n, Math.ceil(hi / W)));
+    const f = Math.max(1, Math.ceil((b - a) / Math.max(points, 1)));
+    const nb = Math.ceil((b - a) / f), pc = parseInt(pcHex, 16), share = {}, x = [];
+    for (let k = a; k < b; k += f) x.push(k * W);
+    for (const nm of s.run_order) {
+      const r = s.runs[nm], wp = r.win_pc, t = new Float64Array(nb), tot = new Float64Array(nb);
+      const wf = s.win_pc_factor || 1;
+      if (wf === 1) {
+        for (let k = 0; k < wp.win.length; k++) {
+          const w = wp.win[k];
+          if (wp.pc[k] === pc && w >= a && w < b) t[Math.floor((w - a) / f)] += wp.ticks[k];
+        }
+        for (let w = a; w < b; w++) tot[Math.floor((w - a) / f)] += r.win.ticks[w];
+        share[nm] = [...t].map((v, j) => tot[j] ? v / tot[j] : null);
+      } else {
+        // coarse table: share per coarse window, read at each point's start window
+        const cs = new Map(), ct = new Map();
+        for (let k = 0; k < wp.win.length; k++) if (wp.pc[k] === pc) cs.set(wp.win[k], (cs.get(wp.win[k]) || 0) + wp.ticks[k]);
+        for (let w = 0; w < r.win.ticks.length; w++) { const c = Math.floor(w / wf); ct.set(c, (ct.get(c) || 0) + r.win.ticks[w]); }
+        share[nm] = x.map((xi) => { const c = Math.floor(xi / W / wf); const tt = ct.get(c); return tt ? (cs.get(c) || 0) / tt : null; });
+      }
+    }
+    return { pc: pcHex, x, share };
+  }
+
+  // Fill redacted source excerpts from files the viewer picks; nothing leaves the browser.
+  async function loadLocalSources(files) {
+    await load();
+    const byName = new Map();
+    for (const f of files) byName.set(f.name, f);
+    let n = 0;
+    for (const s of DATA.slices) {
+      for (const [name, src] of Object.entries(s.sources || {})) {
+        if (!src.redacted) continue;
+        const f = byName.get(name.split('/').pop());
+        if (!f) continue;
+        const text = (await f.text()).split(/\r?\n/);
+        src.lines = text.slice(src.first - 1, src.first - 1 + src.lines.length);
+        src.redacted = false;
+        n++;
+      }
+    }
+    return n;
+  }
+  function redactedNames() {
+    if (!DATA) return [];
+    const out = new Set();
+    for (const s of DATA.slices) for (const [name, src] of Object.entries(s.sources || {})) if (src.redacted) out.add(name.split('/').pop());
+    return [...out].sort();
+  }
+  window.XT_LOAD_SOURCES = loadLocalSources;
+  window.XT_REDACTED_SOURCES = redactedNames;
+
+  // gem5 statistics: the exported subset (see export_stats)
+  function gem5Topdown(s) {
+    const g = s.gem5_stats || { topdown: { rows: [], values: {} } };
+    return { rows: g.topdown.rows, values: g.topdown.values, run_order: s.run_order, reference: s.reference };
+  }
+  function gem5Stats(s, q, limit, changed) {
+    const g = s.gem5_stats || { stats: [] };
+    let rows = g.stats;
+    if (q) { const ql = q.toLowerCase(); rows = rows.filter((r) => r.name.toLowerCase().includes(ql) || r.desc.toLowerCase().includes(ql)); }
+    return { rows: rows.slice(0, limit), nrows: rows.length, run_order: s.run_order, reference: s.reference,
+             note: `정적 페이지: ${g.n_stats_total || 0}개 통계 중 run끼리 다른 값 상위 ${g.stats.length}개만 들어 있음` };
+  }
+  function gem5Config(s, q) {
+    const g = s.gem5_stats || { config: [] };
+    let rows = g.config;
+    if (q) rows = rows.filter((r) => r.key.toLowerCase().includes(q.toLowerCase()));
+    return { rows, nrows: rows.length, run_order: s.run_order, reference: s.reference,
+             runs_without_config: g.runs_without_config || [] };
+  }
+
+  window.XT_STATIC = true;
+  window.XT_API = async function (path) {
+    await load();
+    const u = new URL(path, 'http://x/');
+    const q = u.searchParams, parts = u.pathname.split('/').filter(Boolean);   // api, slice, sid, what
+    if (parts[1] === 'slices') return slices();
+    const s = bySid[decodeURIComponent(parts[2])];
+    if (!s) throw new Error('404 no slice');
+    const num = (k, d) => (q.has(k) ? +q.get(k) : d);
+    if (parts[3] === 'timeline') return timeline(s, num('lo', 0), q.has('hi') ? +q.get('hi') : null, num('points', 1500));
+    if (parts[3] === 'range') return range(s, num('lo', 0), num('hi', 0), q.get('by') || 'func', num('limit', 300));
+    if (parts[3] === 'func') return func(s, q.get('name'), num('lo', 0), num('hi', 0));
+    if (parts[3] === 'topdown') return gem5Topdown(s);
+    if (parts[3] === 'stats') return gem5Stats(s, q.get('q') || '', num('limit', 300), q.get('changed') !== 'false');
+    if (parts[3] === 'config') return gem5Config(s, q.get('q') || '');
+    if (parts[3] === 'keymetrics') return JSON.parse(JSON.stringify(s.keymetrics || { rows: [], runs: [], run_order: s.run_order, reference: s.reference }));
+    if (parts[3] === 'branches') {
+      const b = s.branches || { rows: [], nrows: 0, totals: {}, runs_with_csv: [] };
+      return { ...b, rows: b.rows.slice(0, num('limit', 100)), run_order: s.run_order, reference: s.reference };
+    }
+    if (parts[3] === 'window') return windowPcs(s, num('lo', 0), num('hi', 0), num('limit', 25));
+    if (parts[3] === 'pcseries') return pcSeries(s, q.get('pc'), num('lo', 0), q.has('hi') ? +q.get('hi') : null, num('points', 1500));
+    throw new Error('404 ' + path);
+  };
+})();
+
+'use strict';
+// xtrace GUI v1: slice list, synced timelines (IPC / speedup / metric), range table, function disassembly.
+
+const $ = (s, el = document) => el.querySelector(s);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const apiRaw = async (path) => {
+  if (window.XT_API) return window.XT_API(path);
+  const r = await fetch(path);
+  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
+  return r.json();
+};
+// Every slice answer goes through the run view: hidden runs drop out of run_order and the
+// reference becomes the chosen visible run.
+const api = async (path) => applyView(await apiRaw(path));
+
+const state = { sid: null, lo: 0, hi: null, by: 'func', func: null, pc: null, metric: 'mpki_l2',
+                sort: { key: 'ref_cycles', dir: -1 }, hiddenRuns: new Set(), refRun: null };
+
+function currentSlice() { return slices.find((x) => x.id === state.sid); }
+function visibleRuns(order) {
+  const v = order.filter((n) => !state.hiddenRuns.has(n));
+  return v.length ? v : order.slice(0, 1);
+}
+function effectiveRef(vis) {
+  const s = currentSlice();
+  if (state.refRun && vis.includes(state.refRun)) return state.refRun;
+  if (s && vis.includes(s.reference)) return s.reference;
+  return vis[0];
+}
+function applyView(obj) {
+  if (!obj || !Array.isArray(obj.run_order)) return obj;
+  const vis = visibleRuns(obj.run_order), ref = effectiveRef(vis);
+  obj.run_order = vis;
+  obj.reference = ref;
+  // timeline: speedup against the chosen reference (same instruction count per window, so an IPC ratio)
+  if (obj.x && obj.runs && obj.runs[ref] && obj.runs[ref].ipc) {
+    const ri = obj.runs[ref].ipc;
+    for (const n of vis) obj.runs[n].speedup = obj.runs[n].ipc.map((v, i) => (v != null && ri[i]) ? v / ri[i] : null);
+  }
+  // range table: cycle share against the chosen reference
+  if (obj.rows && obj.total_cycles && obj.total_cycles[ref] != null) {
+    for (const r of obj.rows) r.share = obj.total_cycles[ref] ? (r.runs[ref]?.cycles ?? 0) / obj.total_cycles[ref] : 0;
+  }
+  return obj;
+}
+let slices = [], tl = null, charts = [], rangeData = null, funcData = null, loadSeq = 0;
+
+const METRICS = { mpki_l1: 'L1D miss / 1k inst', mpki_l2: 'L2 miss / 1k inst', mpki_l3: 'L3 miss / 1k inst',
+                  pfpki_l1: 'L1D prefetch use / 1k inst', pfpki_l2: 'L2 prefetch use / 1k inst',
+                  brmpki: 'branch mispredict / 1k inst' };
+
+// ---------- formatting ----------
+const fmtN = (v) => v == null ? '–' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
+  : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : Number.isInteger(v) ? String(v) : v.toFixed(1);
+const fmtInst = (v) => v >= 1e6 ? (v / 1e6).toFixed(3).replace(/\.?0+$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'k' : String(v);
+// near zero prints as 0.0%, never -0.0% / +0.0%
+const fmtPct = (v, sign = true) => {
+  if (v == null || !isFinite(v)) return '–';
+  const p = v * 100;
+  return Math.abs(p) < 0.05 ? '0.0%' : (sign && p > 0 ? '+' : '') + p.toFixed(1) + '%';
+};
+const f3 = (v) => v == null || !isFinite(v) ? '–' : v.toFixed(3);
+// signed count (Δcycles, Δmispredicts)
+const fmtD = (v) => v == null || !isFinite(v) ? '–' : Math.round(v) === 0 ? '0' : (v > 0 ? '+' : '-') + fmtN(Math.round(Math.abs(v)));
+const dcls = (v) => v == null || Math.round(v) === 0 ? '' : v < 0 ? 'pos' : 'neg';
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// ---------- URL state ----------
+// push = a navigation the Back button should undo (slice, range, function); else replace
+function writeHash(push = false) {
+  if (window.XT_STATIC) return;
+  const p = new URLSearchParams();
+  if (state.sid) p.set('s', state.sid);
+  if (state.lo != null) p.set('lo', state.lo);
+  if (state.hi != null) p.set('hi', state.hi);
+  if (state.by !== 'func') p.set('by', state.by);
+  if (state.func) p.set('f', state.func);
+  if (state.pc) p.set('pc', state.pc);
+  if (state.metric !== 'mpki_l2') p.set('m', state.metric);
+  if (state.hiddenRuns.size) p.set('hide', [...state.hiddenRuns].join(','));
+  if (state.refRun) p.set('ref', state.refRun);
+  if (state.view) p.set('view', state.view);
+  if (state.view === 'win' && state.win) p.set('w', `${state.win.lo}-${state.win.hi}`);
+  const h = '#' + p.toString();
+  if (h === location.hash) return;
+  if (push) history.pushState(null, '', h); else history.replaceState(null, '', h);
+}
+function readHash() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (window.XT_STATIC && !p.has('view')) return;   // a snapshot keeps no URL state, except in a pop-out window
+  state.view = p.get('view');
+  state.winQ = p.get('w');
+  state.sid = p.get('s');
+  state.lo = p.has('lo') ? +p.get('lo') : null;   // null: the slice's measured interval
+  state.hi = p.has('hi') ? +p.get('hi') : null;
+  state.by = p.get('by') || 'func';
+  state.func = p.get('f');
+  state.pc = p.get('pc');
+  state.metric = METRICS[p.get('m')] ? p.get('m') : 'mpki_l2';
+  state.hiddenRuns = new Set((p.get('hide') || '').split(',').filter(Boolean));
+  state.refRun = p.get('ref');
+}
+
+// ---------- slice list ----------
+async function loadSlices() {
+  slices = await api('/api/slices');
+  renderSlices();
+}
+function renderSlices() {
+  const q = $('#slice-filter').value.trim().toLowerCase();
+  const tb = $('#slice-table tbody');
+  tb.innerHTML = '';
+  for (const s of slices) {
+    const label = `${s.workload ?? ''} ${s.slice ?? s.id}`.trim();
+    if (q && !(label + ' ' + s.id).toLowerCase().includes(q)) continue;
+    const ref = s.runs.find((r) => r.name === s.reference);
+    const others = s.runs.filter((r) => r.name !== s.reference);
+    const best = others.length ? Math.max(...others.map((r) => r.speedup)) - 1 : null;
+    const bad = s.runs.some((r) => r.pc_ok === false || r.blocks_ok === false);
+    const tr = document.createElement('tr');
+    if (s.id === state.sid) tr.className = 'sel';
+    tr.innerHTML = `<td title="${esc(s.id)}">${esc(label)}${bad ? ' <span class="neg" title="검증 실패 run 있음">⚠ 검증</span>' : ''}</td>
+      <td class="num">${s.weight == null ? '–' : s.weight.toFixed(3)}</td>
+      <td class="num">${f3(ref.ipc)}</td>
+      <td class="num ${best > 0 ? 'pos' : best < 0 ? 'neg' : ''}">${fmtPct(best)}</td>`;
+    tr.onclick = () => selectSlice(s.id);
+    tb.appendChild(tr);
+  }
+}
+
+async function selectSlice(sid, keepRange = false) {
+  if (state.sid !== sid) {
+    state.sid = sid;
+    if (!keepRange) { state.lo = null; state.hi = null; state.func = null; state.pc = null; state.sortTouched = false; }
+    if (!keepRange) { state.hiddenRuns = new Set(); state.refRun = null; state.win = null; state.selPc = null; pcSeries = null; }
+  }
+  renderSlices();
+  const s = slices.find((x) => x.id === sid);
+  $('#empty').hidden = true;
+  $('#view').hidden = false;
+  $('#slice-title').textContent = `${s.workload ?? ''} ${s.slice ?? sid}`;
+  // an RTL slice with periodic XSPerf dumps but no ChiselDB: IPC timeline only, no per-PC views
+  const traced = s.has_trace !== false || !!s.has_timeline;
+  document.body.classList.toggle('series-only', s.has_trace === false && !!s.has_timeline);
+  if (state.lo == null) state.lo = traced ? (s.warm || 0) : 0;
+  writeHash(true);
+  renderSub();
+  renderRunCtl();
+  $('#trace-view').hidden = !traced;
+  $('#no-trace').hidden = traced;
+  $('#no-trace').innerHTML = isRtl() ? need('주기 덤프 (--stat-cycles)', '가') +
+      ' <span class="muted">IPC 그래프는 XSPerf를 일정 cycle마다 덤프한 run(emu <code>--stat-cycles=N</code>)이 있어야 나옵니다. 함수·명령어·소스 화면은 ChiselDB perfCCT가 필요합니다. 지금은 XSPerf 통계만 보여 줍니다.</span>'
+    : NO_TRACE_HTML;
+  $('.range-ctl').hidden = !traced;
+  loadStatsView();
+  if (!traced) { $('#func-panel').hidden = true; renderSummary(); return; }
+  await loadRange(state.lo, state.hi);
+  if (!state.func) $('#func-panel').hidden = true;
+  renderSummary();
+}
+
+const NO_TRACE_HTML = document.getElementById('no-trace').innerHTML;
+const STATS_SUMMARY = document.querySelector('#stats-view > summary').innerHTML;
+// RTL emu slices hold only RTL runs (never mixed with gem5)
+const isRtl = () => currentSlice()?.kind === 'rtl';
+const seriesOnly = () => document.body.classList.contains('series-only');
+// run line under the title: IPC per shown run and ΔIPC against the chosen reference
+function renderSub() {
+  const s = currentSlice();
+  const rtl = s.kind === 'rtl';
+  document.body.classList.toggle('rtl-slice', rtl);
+  $('#stats-view > summary').innerHTML = rtl ? 'RTL 통계로 보기 <span class="muted">(XSPerf 카운터, constantin·overrides 설정)</span>' : STATS_SUMMARY;
+  // gem5-only tabs off for RTL; the key-metric tab only for RTL
+  const off = rtl ? ['topdown', 'branches'] : ['rtlcmp'];
+  document.querySelectorAll('.stab').forEach((b) => { b.hidden = off.includes(b.dataset.st); });
+  if (off.includes(statsTab) || (rtl && !s._seen)) {
+    statsTab = rtl ? 'rtlcmp' : 'topdown';
+    document.querySelectorAll('.stab').forEach((x) => x.classList.toggle('active', x.dataset.st === statsTab));
+  }
+  s._seen = true;
+  const names = s.runs.map((r) => r.name), vis = visibleRuns(names), ref = effectiveRef(vis);
+  const ri = s.runs.find((r) => r.name === ref)?.ipc;
+  $('#view').classList.toggle('one-run', vis.length < 2);
+  $('#slice-sub').innerHTML = s.runs.filter((r) => vis.includes(r.name)).map((r) => {
+    const d = r.name === ref || !ri || r.ipc == null ? null : r.ipc / ri - 1;
+    return `<span class="run-ipc"><span class="sw" style="background:${runColorOf(r.name)}"></span><span class="mono">${esc(r.name)}</span> IPC ${f3(r.ipc)}` +
+      (d == null ? ' <span class="muted">(기준)</span>' : ` <b class="${d > 0 ? 'pos' : d < 0 ? 'neg' : ''}">ΔIPC ${fmtPct(d)}</b>`) +
+      (r.source ? ` <span class="muted">[${esc(r.source)}]</span>` : '') + '</span>';
+  }).join('') + (rtl ? '<span class="muted">IPC = 각 run의 측정 구간 (-W warmup 이후 · 핵심 지표 탭에 구간 표시)</span>'
+    : `<span class="muted">IPC = 측정 구간 (${fmtInst(s.warm || 0)} inst 이후)</span>`);
+}
+
+// first-screen answer: ΔIPC, the top-down rows that moved most, the functions that took or gave back
+// the most cycles over the measured interval (clickable)
+let sumSeq = 0;
+async function renderSummary() {
+  const seq = ++sumSeq, s = currentSlice(), box = $('#summary');
+  const names = s.runs.map((r) => r.name), vis = visibleRuns(names), ref = effectiveRef(vis);
+  const others = vis.filter((n) => n !== ref);
+  if (!others.length) { box.hidden = true; return; }
+  const n = others[0];
+  const td = await api(`/api/slice/${state.sid}/topdown`);
+  let fr = null;
+  if (s.has_trace !== false && tl) fr = await api(`/api/slice/${state.sid}/range?lo=${s.warm || 0}&hi=${tl.total}&by=func`);
+  if (seq !== sumSeq) return;
+  const ri = s.runs.find((r) => r.name === ref).ipc, rn = s.runs.find((r) => r.name === n).ipc;
+  const dIpc = rn == null || !ri ? null : rn / ri - 1;
+  let h = `<div class="sum-item"><span class="muted">${esc(n)} vs ${esc(ref)}</span> <b class="${dIpc > 0 ? 'pos' : dIpc < 0 ? 'neg' : ''}">ΔIPC ${fmtPct(dIpc)}</b></div>`;
+  const mv = td.rows.map((r) => {
+    const a = td.values[ref]?.[r.name], b = td.values[n]?.[r.name];
+    return { r, d: a == null || b == null ? null : (b - a) * 100 };
+  }).filter((x) => x.d != null && Math.abs(x.d) >= 0.05).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 3);
+  if (mv.length) h += `<div class="sum-item"><span class="muted">top-down 변화</span> ` +
+    mv.map((x) => `<span class="sum-chip">${esc(tdLabels(td.rows)[x.r.name])} <b>${x.d > 0 ? '+' : ''}${x.d.toFixed(1)}%p</b></span>`).join('') + '</div>';
+  if (fr && fr.total_cycles && fr.run_order.includes(n) && fr.run_order.includes(ref)) {
+    const dt = (fr.total_cycles[n] ?? 0) - (fr.total_cycles[ref] ?? 0);
+    const fs = fr.rows.map((r) => ({ r, d: (r.runs[n]?.cycles ?? 0) - (r.runs[ref]?.cycles ?? 0) }))
+      .filter((x) => Math.round(x.d) !== 0).sort((x, y) => Math.abs(y.d) - Math.abs(x.d)).slice(0, 3);
+    if (fs.length) h += `<div class="sum-item"><span class="muted">Δcycles 큰 함수</span> ` +
+      fs.map((x) => `<button class="sum-fn" data-fn="${esc(x.r.label)}"><span class="mono">${esc(x.r.label)}</span> <b class="${dcls(x.d)}">${fmtD(x.d)}</b>` +
+        (Math.abs(dt) >= 1 ? ` <span class="muted">(${fmtPct(x.d / dt, false)})</span>` : '') + '</button>').join('') +
+      ` <span class="muted">괄호 = 전체 Δcycles ${fmtD(dt)} 중 비중</span></div>`;
+  }
+  box.innerHTML = h;
+  box.hidden = false;
+  box.querySelectorAll('.sum-fn').forEach((b) => {
+    b.onclick = async () => {
+      if (state.lo !== (s.warm || 0) || state.hi != null) await loadRange(s.warm || 0, null);
+      await openFunc(b.dataset.fn, null);
+      $('#func-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
+  });
+}
+
+// ---------- timeline ----------
+function runColor(i) { return css(`--run-${Math.min(i + 1, 3)}`); }
+// a run keeps its colour whichever runs are shown: index in the slice's full run list
+function runColorOf(name) {
+  const s = currentSlice();
+  const i = s ? s.runs.findIndex((r) => r.name === name) : 0;
+  return runColor(Math.max(0, i));
+}
+
+function renderRunCtl() {
+  const s = currentSlice(), box = $('#run-ctl');
+  if (!s || s.runs.length < 2) { box.hidden = true; return; }
+  box.hidden = false;
+  const names = s.runs.map((r) => r.name), vis = visibleRuns(names), ref = effectiveRef(vis);
+  box.innerHTML = '<span class="muted">run:</span>' + names.map((n) => `
+    <label class="run-chk"><input type="checkbox" data-run="${esc(n)}" ${state.hiddenRuns.has(n) ? '' : 'checked'}>
+      <span class="sw" style="background:${runColorOf(n)}"></span><span class="mono">${esc(n)}</span></label>`).join('') +
+    (vis.length > 1 ? `<label class="run-ref"><span class="muted">기준</span>
+      <select id="ref-sel">${vis.map((n) => `<option value="${esc(n)}" ${n === ref ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>` : '');
+  box.querySelectorAll('input[data-run]').forEach((cb) => {
+    cb.onchange = () => {
+      const n = cb.dataset.run;
+      if (cb.checked) state.hiddenRuns.delete(n); else state.hiddenRuns.add(n);
+      if (state.hiddenRuns.size >= names.length) { state.hiddenRuns.delete(n); cb.checked = true; return; }   // keep at least one run
+      refreshView();
+    };
+  });
+  const rs = $('#ref-sel');
+  if (rs) rs.onchange = () => { state.refRun = rs.value; refreshView(); };
+}
+
+async function refreshView() {
+  writeHash();
+  renderSub();
+  renderRunCtl();
+  loadStatsView();
+  if (currentSlice()?.has_trace === false) { renderSummary(); return; }
+  const win = state.win;
+  await loadRange(state.lo, state.hi);
+  if (win && !$('#win-panel').hidden) await loadWindow(win.lo, win.hi);
+  renderSummary();
+}
+
+function funcColorMap() {
+  const m = {};
+  tl.top_funcs.forEach((f, i) => { m[f] = css(`--fn-${i + 1}`); });
+  return (name) => m[name] || css('--fn-other');
+}
+
+function renderFuncLegend() {
+  const col = funcColorMap();
+  const items = [...tl.top_funcs, 'other'].map((f) =>
+    `<span class="chip"><span class="sw" style="background:${col(f)}"></span><span class="mono">${esc(f)}</span></span>`);
+  $('#legend-funcs').innerHTML = '<span class="muted">배경 = 구간의 주 함수 (기준 run):</span>' + items.join('');
+}
+
+function bandPlugin() {
+  return {
+    hooks: {
+      drawClear: (u) => {
+        if (!tl || !tl.top_funcs.length) return;     // no function data (RTL series)
+        const col = funcColorMap();
+        const ctx = u.ctx, top = u.bbox.top, h = u.bbox.height;
+        ctx.save();
+        ctx.globalAlpha = 0.2;
+        const xs = tl.x;
+        for (let i = 0; i < xs.length; i++) {
+          const x0 = u.valToPos(xs[i], 'x', true);
+          const x1 = u.valToPos(Math.min(xs[i] + tl.step, tl.hi), 'x', true);
+          ctx.fillStyle = col(tl.func_names[tl.dom[i]]);
+          ctx.fillRect(x0, top, Math.max(1, x1 - x0), h);
+        }
+        ctx.restore();
+      },
+    },
+  };
+}
+
+// warmup (before the measured interval): grey veil and a dashed line where measuring starts
+function warmPlugin() {
+  return { hooks: { draw: (u) => {
+    const w = currentSlice()?.warm || 0;
+    if (!w || !tl || w <= tl.lo + (tl.hi - tl.lo) * 0.005) return;   // warmup not (visibly) in view
+    const x0 = u.bbox.left, x1 = Math.min(u.bbox.left + u.bbox.width, u.valToPos(w, 'x', true));
+    const ctx = u.ctx;
+    ctx.save();
+    ctx.fillStyle = css('--surface-0');
+    ctx.globalAlpha = 0.6;
+    ctx.fillRect(x0, u.bbox.top, Math.max(0, x1 - x0), u.bbox.height);
+    ctx.globalAlpha = 1;
+    if (w < tl.hi) {
+      ctx.strokeStyle = css('--text-muted');
+      ctx.setLineDash([4 * devicePixelRatio, 3 * devicePixelRatio]);
+      ctx.lineWidth = devicePixelRatio;
+      ctx.beginPath(); ctx.moveTo(x1, u.bbox.top); ctx.lineTo(x1, u.bbox.top + u.bbox.height); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = css('--text-muted');
+      ctx.font = `${11 * devicePixelRatio}px system-ui, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.fillText('warmup', x1 - 4 * devicePixelRatio, u.bbox.top + 12 * devicePixelRatio);
+    }
+    ctx.restore();
+  } } };
+}
+
+let chartW = 600;
+function chartOpts(title, series, height, extra = {}) {
+  const w = chartW;
+  extra = { ...extra, plugins: [...(extra.plugins || []), warmPlugin()] };
+  return Object.assign({
+    title, width: w, height,
+    cursor: { sync: { key: 'xt', setSeries: true }, drag: { x: true, y: false, setScale: false } },
+    scales: { x: { time: false } },
+    axes: [
+      { stroke: css('--text-secondary'), grid: { stroke: css('--grid'), width: 1 }, ticks: { stroke: css('--grid') },
+        values: (u, vals) => vals.map(fmtInst) },
+      { stroke: css('--text-secondary'), grid: { stroke: css('--grid'), width: 1 }, ticks: { stroke: css('--grid') }, size: 70 },
+    ],
+    series: [{ label: 'inst', value: (u, v) => v == null ? '–' : fmtInst(v) }, ...series],
+    hooks: {
+      setSelect: [(u) => {
+        if (u.select.width < 4) return;
+        const a = Math.max(0, Math.floor(u.posToVal(u.select.left, 'x')));
+        const b = Math.ceil(u.posToVal(u.select.left + u.select.width, 'x'));
+        u.setSelect({ left: 0, width: 0, top: 0, height: 0 }, false);
+        loadRange(a, b);
+      }],
+      setCursor: [(u) => {
+        const i = u.cursor.idx;
+        if (i == null || !tl) return;
+        $('#hover-func').textContent = `${fmtInst(tl.x[i])} – ${fmtInst(tl.x[i] + tl.step)} inst · 주 함수 ${tl.func_names[tl.dom[i]]}`;
+      }],
+    },
+  }, extra);
+}
+
+const CAT_LABEL = {
+  // v1 trace (flag of the committing instruction)
+  base: '기본 처리 (commit 대기 없음 · 기타)', branch: '분기 예측 실패', pf_use: 'prefetch로 받은 load',
+  l1_miss: 'L1 miss load', l2_miss: 'L2 miss load (L3/메모리)',
+  // ArchDB stage ticks (state of the ROB head during the gap)
+  frontend: 'frontend (명령어 아직 안 들어옴)', refill: '분기 예측 실패 후 refill', issue_wait: 'issue 대기 (피연산자·자원)',
+  execute: '실행 (load 아님)', mem_hit: 'load: L1 hit', mem_replay: 'load: replay (bank 충돌 등)', mem_tlb: 'load: TLB miss',
+  mem_l1_miss: 'load: L1 miss (L2 hit)', mem_l2_miss: 'load: L2 miss (L3/메모리)', mem_miss: 'load: cache miss (레벨 모름)',
+};
+const catColor = (c) => css(`--cat-${c}`);
+let lastPoints = 1500, pcSeries = null;
+
+// highlight of the clicked window on the timelines
+function selPlugin() {
+  return { hooks: { draw: (u) => {
+    if (!state.win) return;
+    const x0 = u.valToPos(state.win.lo, 'x', true), x1 = u.valToPos(state.win.hi, 'x', true);
+    const ctx = u.ctx;
+    ctx.save();
+    ctx.fillStyle = css('--accent');
+    ctx.globalAlpha = 0.18;
+    ctx.fillRect(x0, u.bbox.top, Math.max(2, x1 - x0), u.bbox.height);
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = css('--accent');
+    ctx.lineWidth = devicePixelRatio;
+    ctx.strokeRect(x0, u.bbox.top, Math.max(2, x1 - x0), u.bbox.height);
+    ctx.restore();
+  } } };
+}
+
+const resetRange = () => loadRange(currentSlice()?.warm || 0, null);
+// a click opens the window; the first click of a double-click must not, so wait for the second
+function attachClick(c) {
+  let down = null, timer = null;
+  c.over.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
+  c.over.addEventListener('pointerup', (e) => {
+    if (!down) return;
+    const moved = Math.abs(e.clientX - down[0]) + Math.abs(e.clientY - down[1]);
+    down = null;
+    if (moved > 6 || !tl || e.detail > 1 || seriesOnly()) return;
+    const i = c.posToIdx(e.clientX - c.over.getBoundingClientRect().left);
+    if (i == null || i < 0 || i >= tl.x.length) return;
+    clearTimeout(timer);
+    timer = setTimeout(() => { timer = null; loadWindow(tl.x[i], Math.min(tl.x[i] + tl.step, tl.hi)); }, 260);
+  });
+  c.over.addEventListener('dblclick', () => { clearTimeout(timer); timer = null; resetRange(); });
+}
+
+function buildCharts() {
+  // read the width before emptying the boxes: a layout read with empty charts would shrink the page
+  // and lose the scroll position
+  const y = window.scrollY;
+  chartW = Math.max(260, $('#chart-ipc').clientWidth - 6);
+  charts.forEach((c) => c.destroy());
+  charts = []; pcChart = null;
+  const order = tl.run_order, ref = tl.reference;
+  const others = order.filter((n) => n !== ref);
+  const stackRuns = order.filter((n) => tl.runs[n].stack);
+  if (!state.stackRun || !stackRuns.includes(state.stackRun)) state.stackRun = ref;
+  const lineSeries = (names, fmt) => names.map((n) => ({
+    label: n, stroke: runColorOf(n), width: 2,
+    points: { show: false }, value: (u, v) => v == null ? '–' : fmt(v),
+  }));
+  const els = { ipc: $('#chart-ipc'), stack: $('#chart-stack'), spd: $('#chart-spd'), met: $('#chart-mpki') };
+  Object.values(els).forEach((e) => { e.style.minHeight = e.offsetHeight + 'px'; e.innerHTML = ''; });
+
+  const ipcOpts = chartOpts('IPC', lineSeries(order, (v) => v.toFixed(3)), 220, { plugins: [bandPlugin(), selPlugin()] });
+  charts.push(new uPlot(ipcOpts, ipcData(), els.ipc));
+
+  // CPI stack: series drawn from the top of the stack down, each filled to zero, so lower ones paint over
+  const cats = [...tl.cats].reverse();
+  const stackSeries = cats.map((c) => ({
+    label: CAT_LABEL[c], stroke: catColor(c), fill: catColor(c), width: 1, points: { show: false },
+    value: (u, v, si, i) => { const raw = i == null ? null : tl.runs[state.stackRun].stack[c]?.[i]; return raw == null ? '–' : raw.toFixed(2); },
+  }));
+  const stOpts = chartOpts(`CPI stack (${state.stackRun})`, stackSeries, 200, { plugins: [selPlugin()] });
+  charts.push(new uPlot(stOpts, stackData(), els.stack));
+  // what the stack cannot split with the records this slice has
+  const sn = [];
+  if (!isRtl() && !tl.cats.some((c) => ['frontend', 'refill', 'issue_wait', 'execute'].includes(c)) && !tl.cats.some((c) => c.startsWith('mem_')))
+    sn.push(`<span class="item">단계별 분해 (frontend·issue 대기·실행·load 단계): ${need('ArchDB', '가')}</span>`);
+  if (!hasFlags() && !isRtl())
+    sn.push(`<span class="item">load miss의 L1/L2 구분, 표의 L1·L2 miss·prefetch 열: ${need('v1 commit trace', '가', '(--icp-commit-trace)')}</span>`);
+  // RTL emu runs: IPC line from periodic XSPerf dumps only; runs without the dumps are not drawn
+  const ser = (tl.series_runs || []).filter((n) => order.includes(n));
+  if (ser.length)
+    sn.push(`<span class="item">${esc(ser.join(', '))} [RTL]: IPC 선만 (XSPerf ${'주기 덤프'}, 덤프 사이는 직선 보간) · CPI stack·명령어 표: ${need('ChiselDB (perfCCT)', '가')}</span>`);
+  if (isRtl() && !seriesOnly() && rtlMetrics().length)
+    sn.push(`<span class="item">miss·분기 예측 실패 그래프: XSPerf 주기 덤프 (구간 단위) · 명령어별 miss는 ChiselDB에 없어 표에는 나오지 않습니다</span>`);
+  const miss = Object.keys(tl.runs_missing || {}).filter((n) => !state.hiddenRuns.has(n));
+  if (miss.length)
+    sn.push(`<span class="item">${esc(miss.join(', '))}: 그래프에 없음 · ${need('주기 덤프 (--stat-cycles)', '가', (isRtl() ? 'XSPerf를 일정 cycle마다 덤프한 run만 시간 축에 그립니다.' : '시간 축에는 명령어 단위 기록이나 주기 덤프가 있는 run만 그립니다.') + ' 통계 탭에는 나옵니다.')}</span>`);
+  $('#stack-need').innerHTML = sn.join('');
+  $('#stack-need').hidden = !sn.length;
+  const st = els.stack.querySelector('.u-title');
+  if (st && stackRuns.length > 1) {
+    const sel = document.createElement('select');
+    sel.id = 'stack-run';
+    sel.innerHTML = stackRuns.map((n) => `<option value="${esc(n)}" ${n === state.stackRun ? 'selected' : ''}>CPI stack · ${esc(n)}</option>`).join('');
+    sel.onchange = () => { state.stackRun = sel.value; buildCharts(); };
+    st.textContent = '';
+    st.appendChild(sel);
+  }
+
+  // where time is lost: running sum of (run − reference) cycles from the left edge of the view
+  const spdOpts = chartOpts(`누적 Δcycles vs ${ref} (오르막 = 느려진 곳)`,
+    lineSeries(others, fmtD), 150, { plugins: [selPlugin()] });
+  spdOpts.axes[1].values = (u, vals) => vals.map(fmtD);
+  els.spd.hidden = others.length === 0;
+  if (others.length) charts.push(new uPlot(spdOpts, spdData(), els.spd));
+  const metOk = hasFlags() || seriesOnly() || rtlMetrics().length > 0;
+  const t = metOk ? (() => {
+    const metOpts = chartOpts(METRICS[state.metric], lineSeries(order, (v) => v.toFixed(2)), 150);
+    charts.push(new uPlot(metOpts, metData(), els.met));
+    return els.met.querySelector('.u-title');
+  })() : null;
+  if (!metOk) els.met.innerHTML = `<div class="need-row">miss·prefetch·분기 예측 실패 / 1k inst 차트: ${need('v1 commit trace', '가', '(--icp-commit-trace)')}</div>`;
+  if (t) {
+    const sel = document.createElement('select');
+    sel.id = 'metric-sel';
+    sel.innerHTML = Object.entries(METRICS).filter(([k]) => metricOK(k)).map(([k, v]) => `<option value="${k}" ${k === state.metric ? 'selected' : ''}>${v}</option>`).join('');
+    sel.onchange = () => { state.metric = sel.value; writeHash(); buildCharts(); };
+    t.textContent = '';
+    t.appendChild(sel);
+  }
+  charts.forEach(attachClick);
+  Object.values(els).forEach((e) => { e.style.minHeight = ''; });
+  buildPcChart();
+  window.scrollTo(0, y);
+}
+
+// the selected instruction's share of cycles over the instruction axis, inside the function panel
+let pcChart = null;
+function buildPcChart() {
+  const el = $('#chart-pc');
+  if (pcChart) { pcChart.destroy(); charts = charts.filter((c) => c !== pcChart); pcChart = null; }
+  el.innerHTML = '';
+  el.hidden = !pcSeries || !tl;
+  if (el.hidden) return;
+  const order = tl.run_order.filter((n) => pcSeries.share[n]);
+  chartW = Math.max(260, ($('#chart-ipc').clientWidth || $('#func-panel').clientWidth) - 6);
+  const opts = chartOpts(`0x${pcSeries.pc.replace(/^0x/, '')}이(가) 쓴 cycles 비중 (구간별)`,
+    order.map((n) => ({ label: n, stroke: runColorOf(n), width: 2, points: { show: false }, value: (u, v) => v == null ? '–' : fmtPct(v, false) })),
+    130, { plugins: [selPlugin()] });
+  opts.axes[1].values = (u, vals) => vals.map((v) => (v * 100).toFixed(0) + '%');
+  pcChart = new uPlot(opts, [pcSeries.x, ...order.map((n) => pcSeries.share[n])], el);
+  charts.push(pcChart);
+  attachClick(pcChart);
+}
+const ipcData = () => [tl.x, ...tl.run_order.map((n) => tl.runs[n].ipc)];
+const spdData = () => {
+  const rc = tl.runs[tl.reference].cycles || [];
+  return [tl.x, ...tl.run_order.filter((n) => n !== tl.reference).map((n) => {
+    const c = tl.runs[n].cycles || [];
+    let acc = 0;
+    // a run that stopped earlier (RTL series) ends its line there
+    return tl.x.map((_, i) => (c[i] == null || rc[i] == null ? null : (acc += c[i] - rc[i])));
+  })];
+};
+const metData = () => [tl.x, ...tl.run_order.map((n) => tl.runs[n][state.metric])];
+function stackData() {
+  const st = tl.runs[state.stackRun].stack, cats = tl.cats;
+  const cum = [];
+  let acc = tl.x.map(() => 0);
+  for (const c of cats) {
+    acc = acc.map((a, i) => a + (st[c]?.[i] ?? 0));
+    cum.push(acc);
+  }
+  return [tl.x, ...cum.reverse()];
+}
+
+async function loadRange(lo, hi) {
+  const seq = ++loadSeq;
+  state.lo = lo; state.hi = hi;
+  writeHash(true);
+  lastPoints = Math.min(2000, Math.max(300, $('#chart-ipc').clientWidth));
+  const q = new URLSearchParams({ lo, points: lastPoints });
+  if (hi != null) q.set('hi', hi);
+  const data = await api(`/api/slice/${state.sid}/timeline?${q}`);
+  if (seq !== loadSeq) return;
+  tl = data;
+  if (state.selPc) await loadPcSeries(state.selPc, false);
+  renderFuncLegend();
+  buildCharts();
+  $('#range-label').textContent = `${fmtInst(tl.lo)} – ${fmtInst(tl.hi)} inst · 점 하나 = ${fmtInst(tl.step)}`;
+  await loadTable();
+  broadcast({ type: 'range' });
+  if (state.func) openFunc(state.func, state.pc);
+}
+
+async function loadPcSeries(pc, rebuild = true) {
+  state.selPc = pc;
+  const q = new URLSearchParams({ pc, lo: state.lo, points: lastPoints });
+  if (state.hi != null) q.set('hi', state.hi);
+  pcSeries = await api(`/api/slice/${state.sid}/pcseries?${q}`);
+  if (rebuild) buildPcChart();
+}
+
+// ---------- clicked window: the instructions that used its cycles ----------
+async function loadWindow(lo, hi) {
+  const d = await api(`/api/slice/${state.sid}/window?lo=${lo}&hi=${hi}&limit=25`);
+  state.win = { lo: d.lo, hi: d.hi };
+  writeHash();
+  broadcast({ type: 'win', wlo: d.lo, whi: d.hi });
+  charts.forEach((c) => c.redraw(false));
+  const ref = d.reference, order = d.run_order, others = order.filter((n) => n !== ref);
+  $('#win-panel').hidden = false;
+  $('#win-title').textContent = `구간 ${fmtInst(d.lo)} – ${fmtInst(d.hi)} inst에서 cycles를 쓴 명령어`;
+  let sum = `<div class="cat-legend">${d.cats.map((c) => `<span><span class="sw" style="background:${catColor(c)}"></span>${esc(CAT_LABEL[c])}</span>`).join('')}</div>`;
+  for (const n of order) {
+    const t = d.totals[n];
+    const parts = d.cats.map((c) => {
+      const f = t.cycles ? (t.stack[c] ?? 0) / t.cycles : 0;
+      return `<span title="${esc(CAT_LABEL[c])} ${(f * 100).toFixed(0)}%" style="width:${(f * 100).toFixed(2)}%;background:${catColor(c)}"></span>`;
+    }).join('');
+    sum += `<div class="win-run"><span class="mono">${esc(n)}</span><span class="num">IPC ${t.ipc == null ? '–' : t.ipc.toFixed(2)}</span><span class="stackbar">${parts}</span></div>`;
+  }
+  $('#win-summary').innerHTML = sum;
+  const cols = [['cycles', 'cycles', fmtN], ['cpi', 'CPI', (v) => v == null ? '–' : v.toFixed(1)],
+                ['miss_l1', 'L1 miss', fmtN], ['miss_l2', 'L2 miss', fmtN], ['pf_use', 'pf 사용', fmtN]];
+  let h = '<tr><th>PC</th><th>명령어</th><th>소스</th>';
+  h += `<th class="num">비중 <span class="muted">${esc(ref)}</span></th>`;
+  for (const n of others) h += `<th class="num" title="${esc(n)} − ${esc(ref)}">Δcycles <span class="muted">${esc(n)}</span></th>`;
+  const colsOk = cols.filter(([k]) => colOK(k));
+  for (const [, l] of colsOk) for (const n of order) h += `<th class="num">${esc(l)} <span class="muted">${esc(n)}</span></th>`;
+  $('#win-table thead').innerHTML = h + '</tr>';
+  const tb = $('#win-table tbody');
+  tb.innerHTML = '';
+  for (const r of d.rows) {
+    const tr = document.createElement('tr');
+    const share = r.runs[ref]?.share ?? 0;
+    const src = r.file ? `${r.file.split('/').pop()}:${r.line}` : r.func;
+    let html = `<td class="mono">${r.pc}</td><td class="mono">${esc(r.asm)}</td><td class="mono muted" title="${esc(r.func)}">${esc(src)}</td>`;
+    html += `<td class="num bar"><i style="width:${(share * 100).toFixed(1)}%"></i><span>${(share * 100).toFixed(1)}%</span></td>`;
+    for (const n of others) html += deltaCell(r.runs[ref]?.cycles, r.runs[n]?.cycles);
+    for (const [k, , f] of colsOk) for (const n of order) html += `<td class="num">${f(r.runs[n]?.[k] ?? null)}</td>`;
+    tr.innerHTML = html;
+    if (r.pc === state.selPc) tr.className = 'sel';
+    tr.onclick = async () => {
+      tb.querySelectorAll('tr.sel').forEach((x) => x.classList.remove('sel'));
+      tr.classList.add('sel');
+      await loadPcSeries(r.pc);
+      await openFunc(r.func, r.pc);
+      $('#func-panel').scrollIntoView({ block: 'start', behavior: 'smooth' });
+    };
+    tb.appendChild(tr);
+  }
+  if ((!window.XT_STATIC || state.userActed) && !state.view) $('#win-panel').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  return d;
+}
+
+// ---------- range table ----------
+const COLS_FUNC = [
+  { key: 'cycles', label: 'cycles', fmt: fmtN },
+  { key: 'cpi', label: 'CPI', fmt: (v) => v == null ? '–' : v.toFixed(2) },
+  { key: 'miss_l1', label: 'L1 miss', fmt: fmtN },
+  { key: 'miss_l2', label: 'L2 miss', fmt: fmtN },
+  { key: 'cov_l2', label: 'L2 cov', fmt: (v) => fmtPct(v, false) },
+];
+
+function sortVal(row, key, ref) {
+  if (key === 'label') return row.label;
+  if (key === 'share') return row.share;
+  if (key === 'ref_cycles') return row.runs[ref]?.cycles ?? 0;
+  const [run, k] = key.split('|');
+  if (k === 'delta') return deltaOf(row, run, ref);
+  if (k === 'contrib') return Math.abs(deltaOf(row, run, ref));
+  return row.runs[run]?.[k] ?? -Infinity;
+}
+// cycles the run spent on this row minus the reference's (same instructions on both sides)
+const deltaOf = (row, run, ref) => (row.runs[run]?.cycles ?? 0) - (row.runs[ref]?.cycles ?? 0);
+// with two or more runs the table opens on the rows that moved the most cycles
+function tableSort(ref, others) {
+  const k = state.sort.key, run = k.includes('|') ? k.split('|')[0] : null;
+  if (state.sortTouched && (!run || others.includes(run) || run === ref)) return state.sort;
+  return others.length ? { key: `${others[0]}|contrib`, dir: -1 } : { key: 'ref_cycles', dir: -1 };
+}
+function contribCell(d, dt) {
+  if (Math.abs(dt) < 1) return '<td class="num muted">–</td>';
+  const c = d / dt, w = Math.min(100, Math.abs(c) * 100);
+  return `<td class="num cbar ${dcls(d)}" title="이 행의 Δcycles ÷ 구간 전체 Δcycles"><i style="width:${w.toFixed(1)}%"></i><span>${fmtPct(c, false)}</span></td>`;
+}
+
+async function loadTable() {
+  if (seriesOnly()) return;
+  const hi = state.hi ?? tl.total;
+  rangeData = await api(`/api/slice/${state.sid}/range?lo=${state.lo}&hi=${hi}&by=${state.by}`);
+  renderTable();
+}
+
+function renderTable() {
+  const d = rangeData, ref = d.reference, order = d.run_order, others = order.filter((n) => n !== ref);
+  const sort = tableSort(ref, others);
+  const tot = d.total_cycles || {};
+  const rm = Object.keys(d.runs_missing || {}).filter((n) => !state.hiddenRuns.has(n));
+  $('#range-note').innerHTML = esc(`구간 ${fmtInst(d.lo)} – ${fmtInst(Math.min(d.hi, tl.total))} (${fmtInst(d.chunk)} 단위로 맞춤) · ${d.nrows}개 중 상위 ${d.rows.length}`) +
+    (rm.length ? ` · ${esc(rm.join(', '))}: ${need(rm.some((n) => currentSlice().runs.find((r) => r.name === n)?.kind === 'rtl') ? 'ChiselDB (perfCCT)' : '명령어 단위 기록', '가')}` : '');
+  const lead = state.by === 'func'
+    ? [{ key: 'label', label: '함수' }, { key: 'share', label: 'cycles 비중' }]
+    : [{ key: 'label', label: 'PC / 명령어' }, { key: 'share', label: 'cycles 비중' }];
+  const th = (key, label, cls = 'num', title = '') => {
+    const s = sort.key === key ? (sort.dir < 0 ? ' ▾' : ' ▴') : '';
+    return `<th class="${cls}" data-sort="${esc(key)}"${title ? ` title="${esc(title)}"` : ''}>${esc(label)}${s}</th>`;
+  };
+  let h1 = `<tr><th class="grp" colspan="${lead.length}"></th>`;
+  let h2 = '<tr>' + lead.map((c, i) => th(c.key, c.label, i ? 'num' : '')).join('');
+  for (const n of others) {
+    h1 += `<th class="grp" colspan="2">${esc(n)} − ${esc(ref)}</th>`;
+    h2 += th(`${n}|delta`, 'Δcycles', 'num', '이 행에서 늘어난 cycles (음수 = 줄어듦)') +
+          th(`${n}|contrib`, '전체 Δ 중', 'num', '구간 전체 Δcycles 중 이 행의 몫 · 정렬은 크기순');
+  }
+  for (const n of order) {
+    h1 += `<th class="grp" colspan="${colsFunc().length}"><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${runColorOf(n)}"></span> ${esc(n)}${n === ref ? ' (기준)' : ''}</th>`;
+    h2 += colsFunc().map((c) => th(`${n}|${c.key}`, c.label)).join('');
+  }
+  $('#range-table thead').innerHTML = h1 + '</tr>' + h2 + '</tr>';
+  $('#range-table thead').querySelectorAll('th[data-sort]').forEach((e) => {
+    e.onclick = () => {
+      const k = e.dataset.sort;
+      state.sort = { key: k, dir: sort.key === k ? -sort.dir : (k === 'label' ? 1 : -1) };
+      state.sortTouched = true;
+      renderTable();
+    };
+  });
+  const rows = [...d.rows].sort((a, b) => {
+    const x = sortVal(a, sort.key, ref), y = sortVal(b, sort.key, ref);
+    return (x < y ? -1 : x > y ? 1 : 0) * sort.dir;
+  });
+  const tb = $('#range-table tbody');
+  tb.innerHTML = '';
+  // the whole interval on top: its Δcycles is the IPC change
+  if (others.length && tot[ref] != null) {
+    const tr = document.createElement('tr');
+    tr.className = 'total';
+    const ninst = Math.min(d.hi, tl.total) - d.lo;
+    let html = `<td>구간 전체 <span class="muted">(${fmtInst(ninst)} inst)</span></td><td class="num">100%</td>`;
+    for (const n of others) {
+      const dt = (tot[n] ?? 0) - (tot[ref] ?? 0);
+      html += `<td class="num ${dcls(dt)}" title="${fmtPct(tot[ref] ? dt / tot[ref] : null)}">${fmtD(dt)}</td><td class="num">100%</td>`;
+    }
+    for (const n of order) for (const c of colsFunc())
+      html += `<td class="num">${c.key === 'cycles' ? fmtN(tot[n]) : c.key === 'cpi' && ninst > 0 ? (tot[n] / ninst).toFixed(2) : ''}</td>`;
+    tr.innerHTML = html;
+    tb.appendChild(tr);
+  }
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    const label = state.by === 'func' ? `<span class="mono">${esc(r.label)}</span>`
+      : `<span class="mono">${esc(r.key)}</span> <span class="mono">${esc(r.label)}</span> <span class="muted">${esc(r.func)}</span>`;
+    let html = `<td>${label}</td><td class="num bar"><i style="width:${(r.share * 100).toFixed(1)}%"></i><span>${(r.share * 100).toFixed(1)}%</span></td>`;
+    for (const n of others) {
+      const dv = deltaOf(r, n, ref), a = r.runs[ref]?.cycles;
+      html += `<td class="num ${dcls(dv)}" title="${a ? fmtPct(dv / a) : ''}">${fmtD(dv)}</td>` + contribCell(dv, (tot[n] ?? 0) - (tot[ref] ?? 0));
+    }
+    for (const n of order) for (const c of colsFunc()) html += `<td class="num">${c.fmt(r.runs[n]?.[c.key] ?? null)}</td>`;
+    tr.innerHTML = html;
+    const isSel = state.by === 'func' ? r.label === state.func : r.key === state.pc;
+    if (isSel) tr.className = 'sel';
+    tr.onclick = async () => {
+      if (state.by === 'func') return openFunc(r.label, null);
+      await loadPcSeries(r.key);
+      openFunc(r.func, r.key);
+    };
+    tb.appendChild(tr);
+  }
+}
+
+// scroll a row into view inside its own table box, never the page
+function scrollInWrap(row, center) {
+  const w = row && row.closest('.tbl-wrap');
+  if (!w) return;
+  const top = row.offsetTop, h = row.offsetHeight;
+  if (center) w.scrollTop = Math.max(0, top - (w.clientHeight - h) / 2);
+  else if (top < w.scrollTop) w.scrollTop = top - 30;
+  else if (top + h > w.scrollTop + w.clientHeight) w.scrollTop = top + h - w.clientHeight + 4;
+}
+
+// ---------- function panel ----------
+const DIS_COLS = [['cycles', 'cycles', fmtN], ['cpi', 'CPI', (v) => v == null ? '–' : v.toFixed(2)],
+                  ['miss_l1', 'L1 miss', fmtN], ['miss_l2', 'L2 miss', fmtN]];
+
+// absolute change, relative change in the tooltip (a relative Δ of a tiny row is noise)
+function deltaCell(a, b) {
+  if (a == null && b == null) return '<td class="num">–</td>';
+  const d = (b ?? 0) - (a ?? 0);
+  return `<td class="num ${dcls(d)}" title="${a ? fmtPct(d / a) : ''}">${fmtD(d)}</td>`;
+}
+
+function highlightPcs(pcs, scroll) {
+  const set = new Set(pcs);
+  let first = null;
+  $('#func-table tbody').querySelectorAll('tr').forEach((tr) => {
+    const on = set.has(tr.dataset.pc);
+    tr.classList.toggle('hl', on);
+    if (on && !first) first = tr;
+  });
+  if (scroll && first) scrollInWrap(first, false);
+}
+function highlightLine(line, scroll) {
+  let row = null;
+  $('#src-table tbody').querySelectorAll('tr').forEach((tr) => {
+    const on = line != null && +tr.dataset.line === line;
+    tr.classList.toggle('hl', on);
+    if (on) row = tr;
+  });
+  if (scroll && row) scrollInWrap(row, false);
+}
+
+const SRC_EXTRA = {
+  none: ['추가 열 없음', null],
+  cpi: ['CPI', (m) => (m && m.inst ? m.cycles / m.inst : null), (v) => v.toFixed(2)],
+  miss_l1: ['L1 miss', (m) => m?.miss_l1, fmtN],
+  miss_l2: ['L2 miss', (m) => m?.miss_l2, fmtN],
+  pf: ['prefetch 사용', (m) => (m ? m.pf_l1 + m.pf_l2 : null), fmtN],
+  mispred: ['분기 예측 실패', (m) => m?.mispred, fmtN],
+};
+
+function renderSource(d) {
+  document.querySelectorAll('.src-load').forEach((x) => x.remove());
+  const ref = d.reference, order = d.run_order, others = order.filter((n) => n !== ref);
+  const src = d.source;
+  $('#src-pane').hidden = !src;
+  if (!src) {
+    $('#func-note').innerHTML = '소스 보기: ' + need('-g ELF', '가', 'xt ingest --debug-elf. 지금은 디스어셈블만 보여 줍니다. 막대 = 기준 run에서 함수 안 cycles 비중.');
+    return;
+  }
+  $('#func-note').innerHTML = '소스 줄을 누르면 그 줄의 명령어가, 명령어를 누르면 그 소스 줄이 강조됩니다.' +
+    `<span class="src-legend"><span><i class="heat-sw"></i>cycles 비중 (기준 run, 진할수록 큼)</span>` +
+    `<span><b>보통 글씨</b> 명령어가 배정된 줄 (선택 가능)</span><span class="cold-sw">흐린 글씨</span> <span>명령어 없는 줄: {, }, 주석, 컴파일러가 합친 줄</span></span>`;
+  const extraKey = SRC_EXTRA[state.srcExtra] && colOK(state.srcExtra) ? state.srcExtra : 'none';
+  const [, getX, fmtX] = SRC_EXTRA[extraKey];
+  $('#src-file').innerHTML = `<span>${esc(src.file)}${src.redacted ? ' (소스 원문 없음: 아래에서 파일을 불러오면 표시됩니다)' : src.readable ? '' : ' (파일을 읽을 수 없음)'}</span>
+    <select id="src-extra">${Object.entries(SRC_EXTRA).filter(([k]) => colOK(k)).map(([k, [l]]) => `<option value="${k}" ${k === extraKey ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
+  $('#src-extra').onchange = (e) => { state.srcExtra = e.target.value; renderSource(d); };
+  if (src.redacted && window.XT_LOAD_SOURCES) {
+    const names = window.XT_REDACTED_SOURCES();
+    const box = document.createElement('div');
+    box.className = 'src-load';
+    box.innerHTML = `<label class="btn-like">소스 파일 불러오기<input id="src-files" type="file" multiple accept=".c,.h,.cc,.cpp,.hh,.hpp,.C" hidden></label>
+      <span class="muted">필요한 파일: ${names.map(esc).join(', ')}. 고른 파일은 이 브라우저 안에서만 읽고 어디에도 올리지 않습니다.</span>`;
+    $('#src-file').after(box);
+    $('#src-files').onchange = async (e) => {
+      const n = await window.XT_LOAD_SOURCES(e.target.files);
+      box.querySelector('.muted').textContent = n ? `${n}개 파일을 불러왔습니다.` : '이름이 맞는 파일이 없습니다. 위 목록의 파일을 고르세요.';
+      if (n && state.func) openFunc(state.func, state.pc);
+    };
+  }
+  let h = `<tr><th class="g num" title="기준 run ${esc(ref)}의 cycles">cycles</th>`;
+  for (const n of others) h += `<th class="g num" title="${esc(n)} − ${esc(ref)} cycles">Δ ${esc(n)}</th>`;
+  if (getX) for (const n of order) h += `<th class="g num">${esc(SRC_EXTRA[extraKey][0])} <span class="muted">${esc(n)}</span></th>`;
+  $('#src-table thead').innerHTML = h + `<th class="heat"></th><th class="ln">줄</th><th class="code-h">${esc(src.file.split('/').pop())}</th></tr>`;
+  const tot = src.lines.reduce((s, l) => s + (l.runs[ref]?.cycles ?? 0), 0) || 1;
+  const tb = $('#src-table tbody');
+  tb.innerHTML = '';
+  const ncols = 1 + others.length + (getX ? order.length : 0) + 3;
+  const maxShare = Math.max(...src.lines.map((l) => (l.runs[ref]?.cycles ?? 0) / tot), 1e-9);
+  // runs of FOLD_MIN or more lines without instructions fold into one row (click to open)
+  const FOLD_MIN = 6;
+  const L = src.lines;
+  let openTo = -1;   // inside an opened run: no folding until its end
+  for (let i = 0; i < L.length; i++) {
+    if (!L[i].pcs.length && i > openTo) {
+      let j = i;
+      while (j < L.length && !L[j].pcs.length) j++;
+      if (j - i >= FOLD_MIN && i > 0 && j < L.length && !state.srcOpenFolds?.has(L[i].no)) {
+        const tr = document.createElement('tr');
+        tr.className = 'fold';
+        tr.innerHTML = `<td colspan="${ncols}">⋯ ${j - i}줄 접힘 (${L[i].no}–${L[j - 1].no}, 명령어 없음) · 눌러서 펼치기</td>`;
+        const start = L[i].no;
+        tr.onclick = () => { (state.srcOpenFolds ||= new Set()).add(start); renderSource(d); };
+        tb.appendChild(tr);
+        i = j - 1;
+        continue;
+      }
+      openTo = j - 1;
+      if (j - i >= FOLD_MIN && state.srcOpenFolds?.has(L[i].no)) {
+        const tr = document.createElement('tr');
+        tr.className = 'fold';
+        tr.innerHTML = `<td colspan="${ncols}">▴ ${L[i].no}–${L[j - 1].no} 다시 접기</td>`;
+        const start = L[i].no;
+        tr.onclick = () => { state.srcOpenFolds.delete(start); renderSource(d); };
+        tb.appendChild(tr);
+      }
+    }
+    const l = L[i];
+    const tr = document.createElement('tr');
+    tr.dataset.line = l.no;
+    const mapped = l.pcs.length > 0;
+    const cyc = l.runs[ref]?.cycles ?? 0;
+    const busy = mapped && order.some((n) => (l.runs[n]?.cycles ?? 0) > 0);
+    tr.className = mapped ? 'mapped' : 'cold';
+    tr.title = mapped ? `이 줄의 명령어 ${l.pcs.length}개 · 누르면 오른쪽 표에서 강조` : '이 줄에 배정된 명령어 없음';
+    const share = cyc / tot;
+    let html = busy
+      ? `<td class="g num gbar"><i style="width:${(share * 100).toFixed(1)}%"></i><span>${fmtN(cyc)}</span></td>`
+      : '<td class="g"></td>';
+    for (const n of others) {
+      const a = l.runs[ref]?.cycles ?? 0, b = l.runs[n]?.cycles ?? 0, dv = b - a;
+      html += busy && Math.round(dv) !== 0
+        ? `<td class="g num ${dcls(dv)}" title="${a ? fmtPct(dv / a) : '기준 run에서는 0'}">${fmtD(dv)}</td>`
+        : '<td class="g"></td>';
+    }
+    if (getX) for (const n of order) {
+      const v = busy ? getX(l.runs[n]) : null;
+      html += `<td class="g num">${v == null || v === 0 ? '' : fmtX(v)}</td>`;
+    }
+    const heat = cyc > 0 ? Math.max(12, Math.round(100 * Math.sqrt(share / maxShare))) : 0;
+    html += `<td class="heat"${heat ? ` style="background:color-mix(in srgb, var(--heat) ${heat}%, transparent)"` : ''}></td>`;
+    html += `<td class="ln">${l.no}</td><td class="code">${esc(l.text)}</td>`;
+    tr.innerHTML = html;
+    if (mapped) tr.onclick = () => { highlightLine(l.no, false); highlightPcs(l.pcs, true); };
+    tb.appendChild(tr);
+  }
+  $('#src-others').textContent = src.other_files.length
+    ? '다른 파일에서 인라인된 코드: ' + src.other_files.map((o) => `${o.file.split('/').pop()} (${o.n_pcs} 명령어, 줄 ${o.lines.join(',')})`).join(' · ')
+    : '';
+}
+
+async function openFunc(name, pc) {
+  if (name !== state.func) state.srcOpenFolds = null;
+  state.func = name; state.pc = pc;
+  writeHash(true);
+  if (name === 'other' || seriesOnly()) { $('#func-panel').hidden = true; return; }
+  const hi = state.hi ?? tl.total;
+  funcData = await api(`/api/slice/${state.sid}/func?name=${encodeURIComponent(name)}&lo=${state.lo}&hi=${hi}`);
+  const d = funcData, ref = d.reference, order = d.run_order, others = order.filter((n) => n !== ref);
+  $('#func-panel').hidden = false;
+  $('#func-title').textContent = `${name} · ${fmtInst(d.lo)} – ${fmtInst(Math.min(d.hi, tl.total))} inst`;
+  renderSource(d);
+  let h = '<tr><th>PC</th><th>명령어</th>' + (d.source ? '<th class="num">줄</th>' : '');
+  for (const n of others) h += `<th class="num" title="${esc(n)} − ${esc(ref)}">Δcycles <span class="muted">${esc(n)}</span></th>`;
+  for (const [, l] of DIS_COLS.filter(([k]) => colOK(k))) for (const n of order) h += `<th class="num">${esc(l)} <span class="muted">${esc(n)}</span></th>`;
+  $('#func-table thead').innerHTML = h + '</tr>';
+  const tot = d.insts.reduce((s, x) => s + (x.runs[ref]?.cycles ?? 0), 0) || 1;
+  const tb = $('#func-table tbody');
+  tb.innerHTML = '';
+  let selRow = null, selLine = null;
+  for (const ins of d.insts) {
+    const tr = document.createElement('tr');
+    tr.dataset.pc = ins.pc;
+    const share = (ins.runs[ref]?.cycles ?? 0) / tot;
+    const lineCell = d.source ? `<td class="num muted">${ins.file === d.source.file ? ins.line : ins.file ? ins.file.split('/').pop() + ':' + ins.line : ''}</td>` : '';
+    let html = `<td>${ins.pc}</td><td class="bar asm" title="${esc(ins.asm)}"><i style="width:${(share * 100).toFixed(1)}%"></i><span>${esc(ins.asm.replace(/\s+#.*$/, '').replace(/\s+<[^>]*\+0x[0-9a-f]{6,}>$/, ''))}</span></td>${lineCell}`;
+    // never executed in any shown run: dim row, empty cells instead of a row of dashes
+    const ran = order.some((n) => (ins.runs[n]?.inst ?? ins.runs[n]?.cycles ?? 0) > 0);
+    for (const n of others) html += ran ? deltaCell(ins.runs[ref]?.cycles, ins.runs[n]?.cycles) : '<td></td>';
+    for (const [k, , f] of DIS_COLS.filter(([k]) => colOK(k))) for (const n of order) html += ran ? `<td class="num">${f(ins.runs[n]?.[k] ?? null)}</td>` : '<td></td>';
+    tr.innerHTML = html;
+    if (!ran) { tr.classList.add('cold'); tr.title = '이 구간에서 실행되지 않은 명령어'; }
+    if (ins.pc === pc) { tr.classList.add('sel'); selRow = tr; selLine = ins.file === d.source?.file ? ins.line : null; }
+    const idx = tb.children.length;
+    tr.onclick = () => {
+      state.pc = ins.pc; writeHash();
+      if (ins.runs[ref]) loadPcSeries(ins.pc);
+      tb.querySelectorAll('tr.sel').forEach((x) => x.classList.remove('sel'));
+      tr.classList.add('sel');
+      if (d.source) highlightLine(ins.file === d.source.file ? ins.line : null, true);
+      showDeps(d, idx);
+      broadcast({ type: 'func', func: name, pc: ins.pc });
+    };
+    tb.appendChild(tr);
+  }
+  depGraph = buildDeps(d.insts);
+  broadcast({ type: 'func', func: name, pc });
+  if (selRow) scrollInWrap(selRow, true);
+  if (selLine != null) highlightLine(selLine, true);
+  const si = selRow ? [...tb.children].indexOf(selRow) : -1;
+  if (si >= 0) showDeps(d, si); else $('#dep-note').innerHTML = depGraph ? '<span class="muted">명령어를 누르면 그 명령어의 입력을 만든 명령어와 결과를 쓰는 명령어가 표시됩니다 (레지스터 기준).</span>' : '';
+}
+
+// ---------- register dependences inside the function (static, from the disassembly) ----------
+// Each instruction: registers it writes (defs) and reads (uses); control flow from branch / jump
+// targets inside the function. Producers of a use = defs that reach it along some path, so a
+// producer below the consumer is the value from the previous loop iteration.
+const REG_RE = /\b(zero|ra|sp|gp|tp|t[0-6]|s1[01]|s[0-9]|a[0-7]|ft1[01]|ft[0-9]|fs1[01]|fs[0-9]|fa[0-7]|x[0-9]{1,2}|f[0-9]{1,2})\b/g;
+const BRANCH = new Set(['beq', 'bne', 'blt', 'bge', 'bltu', 'bgeu', 'beqz', 'bnez', 'blez', 'bgez', 'bltz', 'bgtz', 'bgt', 'ble', 'bgtu', 'bleu']);
+const STORE = /^(f?s[bhwd]|c\.f?s[wd](sp)?|f?s[wd]sp)$/;
+const CLOBBER = ['ra', 't0', 't1', 't2', 't3', 't4', 't5', 't6', 'a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7',
+                 'ft0', 'ft1', 'ft2', 'ft3', 'ft4', 'ft5', 'ft6', 'ft7', 'ft8', 'ft9', 'ft10', 'ft11',
+                 'fa0', 'fa1', 'fa2', 'fa3', 'fa4', 'fa5', 'fa6', 'fa7'];
+const ARGS = ['a0', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7'];
+function parseInsn(asm) {
+  const target = (asm.match(/[\s,]([0-9a-f]+)\s*<[^>]*>\s*$/) || [])[1];
+  const t = asm.replace(/\s+#.*$/, '').replace(/<[^>]*>/g, '').trim();
+  const sp = t.search(/\s/);
+  const op = (sp < 0 ? t : t.slice(0, sp)).replace(/^c\./, ''), args = sp < 0 ? '' : t.slice(sp + 1);
+  const regs = [...args.matchAll(REG_RE)].map((m) => m[1]);
+  const base = (args.match(/\((\w+)\)/) || [])[1];   // address register of a load / store
+  let defs = [], uses = [], flow = 'next', call = false;
+  if (BRANCH.has(op)) { uses = regs; flow = 'branch'; }
+  else if (op === 'j') flow = 'jump';
+  else if (op === 'jr') { uses = regs; flow = 'end'; }
+  else if (op === 'ret') { uses = ['ra', 'a0', 'a1']; flow = 'end'; }
+  else if (op === 'tail') { uses = ARGS; flow = 'end'; }
+  else if (op === 'call' || ((op === 'jal' || op === 'jalr') && (!regs.length || regs[0] === 'ra'))) {
+    call = true; defs = CLOBBER; uses = op === 'jalr' ? [...ARGS, ...regs.filter((r) => r !== 'ra')] : ARGS;
+  } else if (op === 'jal') { defs = regs.slice(0, 1); flow = 'jump'; }
+  else if (op === 'ecall') { defs = ['a0']; uses = ARGS; }
+  else if (STORE.test(op) || /^csr[wsc]i?$/.test(op)) uses = regs;
+  else if (regs.length) { defs = regs.slice(0, 1); uses = regs.slice(1); }
+  const real = (r) => r !== 'zero' && r !== 'x0';
+  return { op, defs: defs.filter(real), uses: [...new Set(uses.filter(real))], flow, call, base,
+           target: target ? target.replace(/^0+/, '') : null, load: !STORE.test(op) && !!base && /^(f?l[bhwd]u?|lr\.|c\.f?l)/.test(op) };
+}
+let depGraph = null;
+function buildDeps(insts) {
+  if (!insts?.length) return null;
+  const P = insts.map((x) => parseInsn(x.asm));
+  const at = new Map(insts.map((x, i) => [x.pc.replace(/^0x/, '').replace(/^0+/, ''), i]));
+  const succ = P.map((p, i) => {
+    const nx = i + 1 < P.length ? [i + 1] : [], tg = p.target != null ? at.get(p.target) : undefined;
+    if (p.flow === 'end') return [];
+    if (p.flow === 'jump') return tg != null ? [tg] : [];
+    if (p.flow === 'branch') return tg != null ? [...nx, tg] : nx;
+    return nx;
+  });
+  const pred = P.map(() => []);
+  succ.forEach((ss, i) => ss.forEach((j) => pred[j].push(i)));
+  return { P, succ, pred };
+}
+// defs of register r that reach instruction i (walk back until a def on each path); -1 = function entry
+function producers(g, i, r) {
+  const out = new Set(), seen = new Set(), st = [...g.pred[i]];
+  if (i === 0 || !g.pred[i].length) out.add(-1);
+  while (st.length) {
+    const k = st.pop();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (g.P[k].defs.includes(r)) { out.add(k); continue; }
+    if (k === 0 || !g.pred[k].length) out.add(-1);
+    st.push(...g.pred[k]);
+  }
+  return out;
+}
+// readers of the value instruction i writes to r (walk forward until r is written again)
+function consumers(g, i, r) {
+  const out = new Set(), seen = new Set(), st = [...g.succ[i]];
+  while (st.length) {
+    const k = st.pop();
+    if (seen.has(k)) continue;
+    seen.add(k);
+    if (g.P[k].uses.includes(r)) out.add(k);
+    if (!g.P[k].defs.includes(r)) st.push(...g.succ[k]);
+  }
+  return out;
+}
+function showDeps(d, i) {
+  const g = depGraph, note = $('#dep-note');
+  const rows = [...$('#func-table tbody').children];
+  rows.forEach((tr) => { tr.classList.remove('dep-src', 'dep-dst', 'dep-chain'); tr.querySelector('.dep-tag')?.remove(); });
+  document.querySelectorAll('#src-table tr.dep-src, #src-table tr.dep-dst').forEach((tr) => tr.classList.remove('dep-src', 'dep-dst'));
+  if (!g || i < 0 || i >= g.P.length) { note.innerHTML = ''; return; }
+  const p = g.P[i], ins = d.insts[i];
+  const tag = (k, txt) => {
+    const td = rows[k]?.firstElementChild;
+    if (!td) return;
+    let el = td.querySelector('.dep-tag');
+    if (!el) { el = document.createElement('span'); el.className = 'dep-tag'; td.appendChild(el); }
+    el.textContent = el.textContent ? el.textContent + ' ' + txt : txt;
+  };
+  const short = (k) => `<span class="mono">${d.insts[k].pc}</span> <span class="mono">${esc(d.insts[k].asm.replace(/\s+#.*$/, '').replace(/\s+<[^>]*>$/, ''))}</span>`;
+  const lineOf = (k) => d.source && d.insts[k].file === d.source.file ? d.insts[k].line : null;
+  const markLine = (k, cls) => {
+    const l = lineOf(k);
+    if (l != null) $(`#src-table tr[data-line="${l}"]`)?.classList.add(cls);
+  };
+  const parts = [];
+  // inputs
+  for (const r of p.uses) {
+    const pr = [...producers(g, i, r)];
+    const txt = pr.map((k) => k < 0 ? '<span class="muted">함수 입력/이전 값</span>'
+      : short(k) + (k >= i ? ' <span class="loop">이전 반복</span>' : '')).join(' · ');
+    parts.push(`<div><span class="dep-sw src"></span><b class="mono">${esc(r)}</b>${r === p.base ? ' <span class="muted">(주소)</span>' : ''} ← ${txt}</div>`);
+    pr.forEach((k) => { if (k >= 0) { rows[k].classList.add('dep-src'); tag(k, `→${r}`); markLine(k, 'dep-src'); } });
+  }
+  // outputs
+  if (p.call) parts.push('<div><span class="dep-sw dst"></span>함수 호출: a0–a7, t0–t6, ra 값이 바뀜</div>');
+  else for (const r of p.defs) {
+    const cs = [...consumers(g, i, r)];
+    parts.push(`<div><span class="dep-sw dst"></span><b class="mono">${esc(r)}</b> → ` +
+      (cs.length ? cs.map((k) => short(k) + (k <= i ? ' <span class="loop">다음 반복</span>' : '')).join(' · ') : '<span class="muted">이 함수 안에서 읽는 명령어 없음</span>') + '</div>');
+    cs.forEach((k) => { rows[k].classList.add('dep-dst'); tag(k, `${r}→`); markLine(k, 'dep-dst'); });
+  }
+  // chain behind the address of a load: every instruction its base register depends on (a few steps
+  // back). A load in that chain whose own address comes from its previous result (directly or
+  // around the loop) is pointer chasing: the next address is known only when that load returns.
+  let chainMsg = '';
+  if (p.load && p.base) {
+    const back = (k0, regs0, depth = 8) => {
+      const out = new Set(), st = regs0.map((r) => [k0, r, 0]);
+      while (st.length) {
+        const [k, r, dep] = st.pop();
+        if (dep >= depth) continue;
+        for (const q of producers(g, k, r)) {
+          if (q < 0 || out.has(q)) continue;
+          out.add(q);
+          for (const u of g.P[q].uses) st.push([q, u, dep + 1]);
+        }
+      }
+      return out;
+    };
+    const chain = back(i, [p.base]);
+    chain.forEach((k) => { if (k !== i) rows[k].classList.add('dep-chain'); });
+    const cyc = [i, ...chain].filter((k) => g.P[k].load && g.P[k].base && back(k, [g.P[k].base]).has(k));
+    const pcs = (ks) => ks.map((k) => `<span class="mono">${d.insts[k].pc} ${esc(d.insts[k].asm.replace(/\s+#.*$/, ''))}</span>`).join(', ');
+    if (cyc.includes(i)) chainMsg = `<div class="dep-warn"><b>포인터 추적</b>: 이 load의 주소가 이전 반복에서 이 load가 읽어 온 값으로 만들어집니다. 앞 load가 끝나야 다음 주소를 알 수 있어 miss가 겹치지 못합니다.</div>`;
+    else if (cyc.length) chainMsg = `<div class="dep-warn"><b>포인터 추적</b>: 이 load의 주소는 ${pcs(cyc)}에서 오고, 그 load는 이전 반복에서 자기가 읽은 값으로 다음 주소를 만듭니다 (p = p-&gt;next 형태). 그 load가 끝나야 이 load도 주소를 압니다.</div>`;
+    if (chain.size) chainMsg += '<div class="muted">옅은 강조 = 이 load의 주소 계산에 쓰인 명령어 (최대 8단계).</div>';
+  }
+  note.innerHTML = `<div class="dep-head">${short(i)}</div>${parts.join('')}${chainMsg}` +
+    '<div class="muted dep-foot">레지스터 의존만 봅니다 (디스어셈블 기준). 메모리를 거친 의존(store → load)은 보이지 않습니다.</div>';
+}
+
+
+// key metrics of an RTL slice from XSPerf counters (xtrace/rtl.py KEY_METRICS)
+function renderKeyMetrics(d, order, ref, runHead) {
+  const thead = $('#stats-table thead'), tb = $('#stats-table tbody');
+  const info = Object.fromEntries(d.runs.map((r) => [r.name, r]));
+  const others = order.filter((n) => n !== ref);
+  const rng = (r) => r && r.range ? `${fmtInst(Math.round(r.range[0]))}–${fmtInst(Math.round(r.range[1]))}` : '–';
+  // ranges that differ by a few instructions (a run stops a few commits later) count as the same
+  const same = new Set(order.map((n) => JSON.stringify((info[n]?.range || []).map((x) => Math.round(x / 1000)))));
+  $('#stats-note').innerHTML = esc('XSPerf 카운터로 계산한 핵심 지표 (1k 명령어당) · 칸에 마우스를 올리면 더한 카운터 이름') +
+    (same.size > 1 ? `<div class="need-row"><span class="item"><b>측정 구간이 run마다 다릅니다</b> (${order.map((n) => `${esc(n)} ${rng(info[n])}`).join(' · ')}).` +
+      (d.common_range ? ` 같은 구간 비교는 "IPC (공통 구간)" ${fmtInst(d.common_range[0])}–${fmtInst(d.common_range[1])} 행만 해당합니다.` : '') + '</span></div>' : '') +
+    '';
+  const kindTag = () => '';
+  thead.innerHTML = `<tr><th>지표</th>${order.map((n) => `<th class="num"><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${runColorOf(n)}"></span> ${esc(n)}${kindTag(n)}<div class="muted st-desc">${rng(info[n])}</div></th>`).join('')}` +
+    others.map((n) => `<th class="num">${esc(n)} ÷ ${esc(ref)}</th>`).join('') + '</tr>';
+  tb.innerHTML = '';
+  for (const row of d.rows) {
+    const tr = document.createElement('tr');
+    const val = (n) => { const v = row.values[n]; return v == null ? null : row.unit === 'pki' ? v.pki : v.v; };
+    let html = `<td>${esc(row.label)}<div class="muted st-desc">${row.unit === 'pki' ? '1k 명령어당' : ''}</div></td>`;
+    for (const n of order) {
+      const v = row.values[n], names = (d.mapping[n] || {})[row.key] || [];
+      const t = v == null ? '이 RTL 빌드의 덤프에서 해당 카운터를 찾지 못함'
+        : (row.unit === 'pki' ? `값 ${fmtN(v.v)} · ` : '') + names.join(' + ');
+      html += `<td class="num" title="${esc(t)}">${v == null ? '<span class="muted">–</span>' : row.unit === 'ipc' ? f3(v.v) : (v.pki == null ? '–' : v.pki.toFixed(2))}</td>`;
+    }
+    for (const n of others) {
+      const a = val(ref), b = val(n);
+      html += `<td class="num">${a && b != null ? '×' + (b / a).toFixed(2) : '–'}</td>`;
+    }
+    tr.innerHTML = html;
+    tb.appendChild(tr);
+  }
+}
+
+// "'X'가 필요합니다" for every view that is empty because an input is missing.
+// josa: 가 / 이 (after a final consonant). how: plain text after the badge.
+function need(what, josa = '가', how = '') {
+  return `<span class="need">'${esc(what)}'${josa} 필요합니다</span>` + (how ? ` <span class="muted">${esc(how)}</span>` : '');
+}
+
+// miss / prefetch / mispredict counts come only from v1 commit trace flags; ArchDB alone has none
+const FLAG_KEYS = new Set(['miss_l1', 'miss_l2', 'cov_l2', 'pf_use', 'pf', 'mispred']);
+const hasFlags = () => (currentSlice()?.runs || []).some((r) => (r.source || '').includes('v1'));
+const colOK = (k) => !FLAG_KEYS.has(k) || hasFlags();
+// RTL runs: the miss / mispredict lines come from XSPerf counters per window (xsperf_cols)
+const METRIC_COL = { mpki_l1: 'miss_l1', mpki_l2: 'miss_l2', mpki_l3: 'miss_l3', pfpki_l1: 'pf_l1', pfpki_l2: 'pf_l2', brmpki: 'mispred' };
+const rtlMetrics = () => [...new Set((currentSlice()?.runs || []).flatMap((r) => r.xsperf_cols || []))];
+const metricOK = (k) => hasFlags() || !isRtl() || rtlMetrics().includes(METRIC_COL[k]);
+const colsFunc = () => COLS_FUNC.filter((c) => colOK(c.key));
+
+// ---------- gem5 statistics (stats.txt / config.json) ----------
+let statsTab = 'topdown', statsTimer = null;
+const fmtVal = (v) => v == null ? '–' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M'
+  : Math.abs(v) >= 1e4 ? (v / 1e3).toFixed(1) + 'k' : Number.isInteger(v) ? String(v) : (Math.abs(v) < 0.01 && v !== 0 ? v.toExponential(2) : v.toFixed(3));
+
+// top-down labels; a label that repeats an earlier one (memoryBound / memBound) gets its stat name
+function tdLabels(rows) {
+  const seen = new Set(), out = {};
+  for (const r of rows) {
+    const l = r.label.replace('Missprediction', 'Misprediction');   // gem5's spelling
+    out[r.name] = seen.has(l) ? `${l} (${r.name.split('.').pop()})` : l;
+    seen.add(r.label);
+  }
+  return out;
+}
+const STATS_PH = { stats: '통계 이름 검색 (예: l2, prefetcher.accuracy)', config: '설정 이름 검색 (예: prefetcher, size)' };
+
+let statsSeq = 0;
+async function loadStatsView() {
+  const tab = statsTab, q = $('#stats-q').value.trim(), seq = ++statsSeq;
+  const nvis = visibleRuns((currentSlice()?.runs || []).map((r) => r.name)).length;
+  // one run: nothing to diff, so the config tab lists everything
+  const all = $('#stats-all').checked || (tab === 'config' && nvis < 2);
+  $('#stats-q').hidden = tab === 'topdown' || tab === 'branches' || tab === 'rtlcmp';
+  $('#stats-q').placeholder = STATS_PH[tab] || '';
+  $('#stats-all-l').hidden = tab === 'topdown' || tab === 'branches' || tab === 'rtlcmp' || nvis < 2;
+  $('#stats-table').classList.add('loading');
+  let d;
+  if (tab === 'topdown') d = await api(`/api/slice/${state.sid}/topdown`);
+  else if (tab === 'stats') d = await api(`/api/slice/${state.sid}/stats?limit=300&changed=${!all}&q=${encodeURIComponent(q)}`);
+  else if (tab === 'config') d = await api(`/api/slice/${state.sid}/config?all=${all}&q=${encodeURIComponent(q)}`);
+  else if (tab === 'rtlcmp') d = await api(`/api/slice/${state.sid}/keymetrics`);
+  else d = await api(`/api/slice/${state.sid}/branches?limit=100`);
+  if (tab !== statsTab || seq !== statsSeq) return;
+  $('#stats-table').classList.remove('loading');
+  const order = d.run_order, ref = d.reference, others = order.filter((n) => n !== ref);
+  const runHead = order.map((n) => `<th class="num"><span class="sw" style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${runColorOf(n)}"></span> ${esc(n)}</th>`).join('');
+  const thead = $('#stats-table thead'), tb = $('#stats-table tbody');
+  tb.innerHTML = '';
+  if (tab === 'rtlcmp') { renderKeyMetrics(d, order, ref, runHead); return; }
+  if (tab === 'topdown') {
+    if (!d.rows.length) { $('#stats-note').innerHTML = need('XS top-down 통계', '가', 'stats.txt에 설명이 "LevelN:"으로 시작하는 항목이 없습니다 (XiangShan gem5의 top-down 통계).'); thead.innerHTML = ''; return; }
+    thead.innerHTML = `<tr><th>항목</th>${runHead}${others.map((n) => `<th class="num">Δ ${esc(n)} (%p)</th>`).join('')}</tr>`;
+    const labels = tdLabels(d.rows);
+    // level-1 rows open and close their subtree; closed by default
+    state.tdOpen ||= new Set();
+    const hasKids = new Set(d.rows.filter((r) => r.level > 1).map((r) => r.parent));
+    let top = null;
+    const allOpen = d.rows.filter((r) => r.level === 1 && hasKids.has(r.name)).every((r) => state.tdOpen.has(r.name));
+    $('#stats-note').innerHTML = esc('측정 구간(마지막 stats 블록) · 값 = 전체 slot 중 비율 · 굵은 행을 누르면 세부 항목') +
+      ` <button id="td-all" class="linkish">${allOpen ? '모두 접기' : '모두 펼치기'}</button>`;
+    $('#td-all').onclick = () => {
+      state.tdOpen = allOpen ? new Set() : new Set(d.rows.filter((r) => r.level === 1).map((r) => r.name));
+      loadStatsView();
+    };
+    for (const r of d.rows) {
+      if (r.level === 1) top = r.name;
+      else if (!state.tdOpen.has(top)) continue;
+      const tr = document.createElement('tr');
+      const tog = r.level === 1 && hasKids.has(r.name) ? (state.tdOpen.has(r.name) ? '▾ ' : '▸ ') : '';
+      let html = `<td style="padding-left:${8 + (r.level - 1) * 18}px" title="${esc(r.name)}">${r.level > 1 ? '└ ' : ''}${tog}${esc(labels[r.name])}</td>`;
+      for (const n of order) {
+        const v = d.values[n]?.[r.name];
+        html += `<td class="num bar td-bar"><i style="width:${v == null ? 0 : Math.min(100, v * 100).toFixed(1)}%;background:${runColorOf(n)}"></i><span>${v == null ? '–' : (v * 100).toFixed(1) + '%'}</span></td>`;
+      }
+      for (const n of others) {
+        const a = d.values[ref]?.[r.name], b = d.values[n]?.[r.name];
+        const dv = a == null || b == null ? null : (b - a) * 100;
+        html += `<td class="num">${dv == null ? '–' : Math.abs(dv) < 0.05 ? '0.0' : (dv > 0 ? '+' : '') + dv.toFixed(1)}</td>`;
+      }
+      tr.innerHTML = html;
+      if (r.level === 1) {
+        tr.className = 'td-l1';
+        if (tog) {
+          tr.style.cursor = 'pointer';
+          const name = r.name;
+          tr.onclick = () => { state.tdOpen.has(name) ? state.tdOpen.delete(name) : state.tdOpen.add(name); loadStatsView(); };
+        }
+      }
+      tb.appendChild(tr);
+    }
+  } else if (tab === 'stats') {
+    $('#stats-note').textContent = (d.note ? d.note + ' · ' : '') + `${d.nrows}개 중 ${d.rows.length}개` +
+      (q ? '' : ' · 핵심 지표 먼저') + (order.length > 1 && !all ? `, 그다음 ${ref} 대비 변화가 큰 순` : '') +
+      (q ? '' : ' · 분포 bucket과 min/max 값은 검색할 때만');
+    thead.innerHTML = `<tr><th>통계</th>${runHead}${others.map((n) => `<th class="num">Δ ${esc(n)}</th>`).join('')}</tr>`;
+    const ncol = 1 + order.length + others.length;
+    let sect = null;
+    for (const r of d.rows) {
+      const k = r.key != null ? 'key' : 'rest';
+      if (!q && k !== sect) {
+        const hr = document.createElement('tr');
+        hr.className = 'sect';
+        hr.innerHTML = `<td colspan="${ncol}">${k === 'key' ? '핵심 지표' : order.length > 1 && !all ? '변화가 큰 통계' : '나머지 통계'}</td>`;
+        tb.appendChild(hr);
+        sect = k;
+      }
+      const tr = document.createElement('tr');
+      let html = `<td class="mono" title="${esc(r.desc)}">${esc(r.name)}<div class="muted st-desc">${esc(r.desc)}</div></td>`;
+      for (const n of order) html += `<td class="num">${fmtVal(r.values[n])}</td>`;
+      for (const n of others) {
+        const a = r.values[ref], b = r.values[n];
+        const dv = a == null || b == null ? null : a === 0 ? (b === 0 ? 0 : null) : (b - a) / Math.abs(a);
+        html += `<td class="num">${a == null || b == null ? '한쪽만' : dv == null ? '0에서 변함' : fmtPct(dv)}</td>`;
+      }
+      tr.innerHTML = html;
+      tb.appendChild(tr);
+    }
+  } else if (tab === 'branches') {
+    if (!d.runs_with_csv.length) {
+      $('#stats-note').innerHTML = need('topMispredictsByBranch.csv', '가', 'run 디렉터리에 이 파일이 없습니다. XiangShan gem5가 run마다 기본으로 쓰는 파일이므로 run 디렉터리를 그대로 ingest하세요.');
+      thead.innerHTML = '';
+      return;
+    }
+    const miss = order.filter((n) => !d.runs_with_csv.includes(n));
+    // share and order follow the reference run, or the first shown run that has the CSV
+    const sref = d.runs_with_csv.includes(ref) ? ref : (order.find((n) => d.runs_with_csv.includes(n)) || ref);
+    d.rows.sort((x, y) => (y.runs[sref]?.mispredicts ?? -1) - (x.runs[sref]?.mispredicts ?? -1));
+    const needs = [];
+    if (miss.length) needs.push(`<span class="item">${esc(miss.join(', '))}: ${need('topMispredictsByBranch.csv', '가')}</span>`);
+    if (d.has_elf === false) needs.push(`<span class="item">함수·명령어: ${need('ELF', '가', 'xt ingest --elf')}</span>`);
+    if (d.has_debug_elf === false) needs.push(`<span class="item">소스 줄: ${need('-g ELF', '가', 'xt ingest --debug-elf')}</span>`);
+    if (currentSlice()?.has_trace === false && d.has_elf !== false) needs.push(`<span class="item">행을 눌러 소스 열기: ${need('ArchDB', '가')}</span>`);
+    $('#stats-note').innerHTML = esc(`XS gem5의 topMispredictsByBranch.csv · 분기 ${d.nrows}개 중 상위 ${d.rows.length} · 비중 = run 전체 예측 실패 중 비율` +
+      (currentSlice()?.has_trace !== false ? ' · 행을 누르면 소스가 열림' : '')) +
+      (needs.length ? `<div class="need-row">${needs.join('')}</div>` : '');
+    let h = '<tr><th>PC</th><th>종류</th><th>소스</th>';
+    h += `<th class="num">비중 <span class="muted">${esc(sref)}</span></th>`;
+    for (const n of others) h += `<th class="num" title="${esc(n)} − ${esc(ref)}">Δ 예측 실패 <span class="muted">${esc(n)}</span></th>`;
+    for (const n of order) h += `<th class="num">예측 실패 <span class="muted">${esc(n)}</span></th>`;
+    for (const n of order) h += `<th class="num">실패율 <span class="muted">${esc(n)}</span></th>`;
+    thead.innerHTML = h + '</tr>';
+    for (const r of d.rows) {
+      const tr = document.createElement('tr');
+      const where = r.file ? `${r.file.split('/').pop()}:${r.line}` : (r.func || '');
+      let html = `<td class="mono">${r.pc}</td><td>${esc(r.type)}</td>
+        <td><span class="mono muted">${esc(where)}</span>${r.func ? ` <span class="muted">${esc(r.func)}</span>` : ''}
+        ${r.src ? `<div class="mono st-src">${esc(r.src)}</div>` : (r.asm ? `<div class="mono st-src muted">${esc(r.asm)}</div>` : '')}</td>`;
+      const sh = r.runs[sref]?.share ?? 0;
+      html += `<td class="num bar"><i style="width:${(sh * 100).toFixed(1)}%"></i><span>${(sh * 100).toFixed(1)}%</span></td>`;
+      for (const n of others) html += deltaCell(r.runs[ref]?.mispredicts, r.runs[n]?.mispredicts);
+      for (const n of order) html += `<td class="num">${fmtN(r.runs[n]?.mispredicts ?? null)}</td>`;
+      for (const n of order) html += `<td class="num">${r.runs[n]?.rate == null ? '–' : fmtPct(r.runs[n].rate, false)}</td>`;
+      tr.innerHTML = html;
+      if (r.func && currentSlice()?.has_trace !== false) {
+        tr.classList.add('click');
+        tr.onclick = async () => { await loadPcSeries(r.pc); openFunc(r.func, r.pc); $('#func-panel').scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+      }
+      tb.appendChild(tr);
+    }
+  } else {
+    const noCfg = d.runs_without_config || [];
+    if (order.length - noCfg.length < 2 && noCfg.length) {
+      $('#stats-note').innerHTML = `${esc(noCfg.join(', '))}: ` + need('config.json', '이', 'config.json이 있는 run이 둘 이상이어야 설정을 비교합니다.');
+      thead.innerHTML = ''; return;
+    }
+    if (noCfg.length === order.length) { $('#stats-note').innerHTML = need('config.json', '이', 'run 디렉터리에 gem5가 쓴 config.json이 없습니다.'); thead.innerHTML = ''; return; }
+    $('#stats-note').innerHTML = esc(order.length < 2 ? `비교할 run이 하나뿐이라 전체 설정 ${d.nrows}개를 보여 줍니다` :
+      d.nrows ? `${d.nrows}개 항목` + (all ? '' : ' (run끼리 다른 값만, 경로·출력 위치 제외)') : 'run끼리 다른 설정이 없습니다') +
+      (noCfg.length ? `<div class="need-row">${esc(noCfg.join(', '))}: ${need('config.json', '이')}</div>` : '');
+    thead.innerHTML = `<tr><th>설정 (config.json)</th>${runHead}</tr>`;
+    for (const r of d.rows) {
+      const tr = document.createElement('tr');
+      if (r.differs) tr.className = 'cfg-diff';
+      tr.innerHTML = `<td class="mono">${esc(r.key)}</td>` + order.map((n) => `<td class="num mono">${esc(r.values[n] == null ? '–' : String(r.values[n]))}</td>`).join('');
+      tb.appendChild(tr);
+    }
+  }
+}
+document.querySelectorAll('.stab').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.stab').forEach((x) => x.classList.toggle('active', x === b));
+    statsTab = b.dataset.st;
+    $('#stats-q').value = '';
+    $('#stats-table thead').innerHTML = ''; $('#stats-table tbody').innerHTML = '';
+    $('#stats-note').textContent = '불러오는 중…';
+    loadStatsView();
+  };
+});
+$('#stats-q').oninput = () => { clearTimeout(statsTimer); statsTimer = setTimeout(loadStatsView, 250); };
+$('#stats-all').onchange = loadStatsView;
+
+// ---------- pop-out windows ----------
+// A panel opens in its own window (same app, view=func|table|win shows only that panel). Windows of
+// the same slice follow each other through a BroadcastChannel: range, function / instruction, window.
+const chan = 'BroadcastChannel' in window ? new BroadcastChannel('xtrace') : null;
+function broadcast(m) {
+  if (chan && state.sid) chan.postMessage({ ...m, sid: state.sid, lo: state.lo, hi: state.hi });
+}
+if (chan) chan.onmessage = async (e) => {
+  const m = e.data;
+  if (!m || m.sid !== state.sid || currentSlice()?.has_trace === false) return;
+  const sameRange = m.lo === state.lo && m.hi === state.hi;
+  if (m.type === 'range' && !sameRange) await loadRange(m.lo, m.hi);
+  else if (m.type === 'func' && state.view !== 'win') {
+    if (!sameRange) { state.func = m.func; state.pc = m.pc; await loadRange(m.lo, m.hi); return; }
+    if (m.func !== state.func || $('#func-panel').hidden) await openFunc(m.func, m.pc);
+    else if (m.pc && m.pc !== state.pc) $(`#func-table tr[data-pc="${m.pc}"]`)?.click();
+  } else if (m.type === 'win' && (!state.view || state.view === 'win')) {
+    if (!state.win || state.win.lo !== m.wlo || state.win.hi !== m.whi || $('#win-panel').hidden) await loadWindow(m.wlo, m.whi);
+  }
+};
+function popOut(view) {
+  const p = new URLSearchParams();
+  p.set('s', state.sid);
+  p.set('lo', state.lo);
+  if (state.hi != null) p.set('hi', state.hi);
+  if (state.func) p.set('f', state.func);
+  if (state.pc) p.set('pc', state.pc);
+  if (state.by !== 'func') p.set('by', state.by);
+  if (state.hiddenRuns.size) p.set('hide', [...state.hiddenRuns].join(','));
+  if (state.refRun) p.set('ref', state.refRun);
+  if (view === 'win' && state.win) p.set('w', `${state.win.lo}-${state.win.hi}`);
+  p.set('view', view);
+  const w = Math.min(screen.availWidth || 1600, 1600), h = Math.min(screen.availHeight || 1000, 1000);
+  window.open(location.pathname + location.search + '#' + p, `xt-${view}`, `width=${w},height=${h}`);
+}
+document.querySelectorAll('.popout').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); popOut(b.dataset.view); }; });
+
+// ---------- wiring ----------
+$('#slice-filter').oninput = renderSlices;
+try { if (localStorage.getItem('xt-howto') === 'off') $('#howto').hidden = true; } catch (e) { /* no storage */ }
+$('#howto-close').onclick = () => { $('#howto').hidden = true; try { localStorage.setItem('xt-howto', 'off'); } catch (e) { /* no storage */ } };
+$('#btn-reset').onclick = () => loadRange(0, null);   // whole run, warmup included
+$('#btn-allwin').onclick = () => tl && loadWindow(tl.lo, tl.hi);
+$('#btn-measured').onclick = resetRange;
+$('#win-close').onclick = () => { state.win = null; $('#win-panel').hidden = true; charts.forEach((c) => c.redraw(false)); };
+$('#func-close').onclick = () => { state.func = null; state.pc = null; writeHash(true); $('#func-panel').hidden = true; };
+// Back / Forward: replay the URL state
+window.addEventListener('popstate', () => {
+  readHash();
+  if (!state.sid || !slices.some((x) => x.id === state.sid)) return;
+  if (!state.func) $('#func-panel').hidden = true;
+  selectSlice(state.sid, true);
+});
+document.querySelectorAll('.tab').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x === b));
+    state.by = b.dataset.by; writeHash(); loadTable();
+  };
+});
+let rz;
+window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => tl && buildCharts(), 200); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => tl && (buildCharts(), renderFuncLegend()));
+
+(async () => {
+  readHash();
+  if (state.view) {
+    document.body.dataset.view = state.view;
+    document.title = `xtrace · ${{ func: '소스·명령어', table: '함수/PC 표', win: '구간 명령어' }[state.view] || state.view}`;
+  }
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('active', x.dataset.by === state.by));
+  await loadSlices();
+  if (state.sid && slices.some((s) => s.id === state.sid)) {
+    await selectSlice(state.sid, true);
+    if (state.view) state.userActed = true;
+    const w = (state.winQ || '').split('-').map(Number);
+    if (state.view === 'win' && w.length === 2 && w.every(isFinite)) await loadWindow(w[0], w[1]);
+  }
+  else if (window.XT_STATIC && slices.length) {
+    // a snapshot opens on a working view: first slice, measured window, top function
+    const first = slices.find((x) => x.has_trace !== false) || slices[0];
+    state.sid = first.id;
+    state.lo = first.has_trace !== false ? (first.warm || 0) : 0;
+    await selectSlice(state.sid, true);
+    if (!tl || first.has_trace === false) { state.userActed = true; return; }
+    // open the lowest-IPC point of the reference run and its most expensive instruction
+    const ipc = tl.runs[tl.reference].ipc;
+    let k = -1;
+    ipc.forEach((v, i) => { if (v != null && (k < 0 || v < ipc[k])) k = i; });
+    if (k >= 0) {
+      const d = await loadWindow(tl.x[k], Math.min(tl.x[k] + tl.step, tl.hi));
+      if (d.rows.length) { await loadPcSeries(d.rows[0].pc); openFunc(d.rows[0].func, d.rows[0].pc); }
+    }
+    state.userActed = true;
+  }
+})();
+
+</script>
+</body>
+</html>
