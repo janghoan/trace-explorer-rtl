@@ -1,6 +1,6 @@
 # trace explorer · RTL emu demo
 
-Static demo of xtrace on **XiangShan RTL results only** (Verilator emu, DefaultConfig). No gem5 data.
+Static demo of xtrace on **XiangShan RTL results only** (Verilator emu, TLMinimalReorderConfig build). No gem5 data.
 
 | slice | runs | data | source text |
 |---|---|---|---|
